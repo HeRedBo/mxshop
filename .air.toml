@@ -1,0 +1,9 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/user-web ./cmd/user-web"
+  bin = "./tmp/user-web"
+  include_ext = ["go", "yaml"]
+  exclude_dir = ["tmp", ".git", "docs"]
+  delay = 1000
