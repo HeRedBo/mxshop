@@ -1,56 +1,71 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
+	"github.com/nacos-group/nacos-sdk-go/v2/clients"
+	"github.com/nacos-group/nacos-sdk-go/v2/common/constant"
+	"github.com/nacos-group/nacos-sdk-go/v2/vo"
 	"github.com/spf13/viper"
 )
 
 type Server struct {
-	Host          string `mapstructure:"host"`
-	Port          int    `mapstructure:"port"`
-	AdvertiseAddr string `mapstructure:"advertise_addr"`
+	Host          string `mapstructure:"host" json:"host"`
+	Port          int    `mapstructure:"port" json:"port"`
+	AdvertiseAddr string `mapstructure:"advertise_addr" json:"advertise_addr"`
 }
 
 type MySQL struct {
-	Host     string `mapstructure:"host"`
-	Port     int    `mapstructure:"port"`
-	User     string `mapstructure:"user"`
-	Password string `mapstructure:"password"`
-	DB       string `mapstructure:"db"`
+	Host     string `mapstructure:"host" json:"host"`
+	Port     int    `mapstructure:"port" json:"port"`
+	User     string `mapstructure:"user" json:"user"`
+	Password string `mapstructure:"password" json:"password"`
+	DB       string `mapstructure:"db" json:"db"`
 }
 
 type Consul struct {
-	Address string `mapstructure:"address"`
+	Address string `mapstructure:"address" json:"address"`
+}
+
+type Nacos struct {
+	Host      string `mapstructure:"host" json:"host"`
+	Port      uint64 `mapstructure:"port" json:"port"`
+	Namespace string `mapstructure:"namespace" json:"namespace"`
+	Group     string `mapstructure:"group" json:"group"`
+	DataID    string `mapstructure:"data_id" json:"data_id"`
+	User      string `mapstructure:"user" json:"user"`
+	Password  string `mapstructure:"password" json:"password"`
 }
 
 type UserSrv struct {
-	Name string `mapstructure:"name"`
+	Name string `mapstructure:"name" json:"name"`
 }
 
 type Redis struct {
-	Host     string `mapstructure:"host"`
-	Port     int    `mapstructure:"port"`
-	Password string `mapstructure:"password"`
+	Host     string `mapstructure:"host" json:"host"`
+	Port     int    `mapstructure:"port" json:"port"`
+	Password string `mapstructure:"password" json:"password"`
 }
 
 type JWT struct {
-	Key string `mapstructure:"key"`
+	Key string `mapstructure:"key" json:"key"`
 }
 
 type Config struct {
-	Name    string  `mapstructure:"name"`
-	Env     string  `mapstructure:"env"`
-	Server  Server  `mapstructure:"server"`
-	MySQL   MySQL   `mapstructure:"mysql"`
-	Consul  Consul  `mapstructure:"consul"`
-	UserSrv UserSrv `mapstructure:"user_srv"`
-	Redis   Redis   `mapstructure:"redis"`
-	JWT     JWT     `mapstructure:"jwt"`
+	Name    string  `mapstructure:"name" json:"name"`
+	Env     string  `mapstructure:"env" json:"env"`
+	Server  Server  `mapstructure:"server" json:"server"`
+	MySQL   MySQL   `mapstructure:"mysql" json:"mysql"`
+	Consul  Consul  `mapstructure:"consul" json:"consul"`
+	Nacos   Nacos   `mapstructure:"nacos" json:"nacos"`
+	UserSrv UserSrv `mapstructure:"user_srv" json:"user_srv"`
+	Redis   Redis   `mapstructure:"redis" json:"redis"`
+	JWT     JWT     `mapstructure:"jwt" json:"jwt"`
 }
 
-// Load 读取 configs/<app>.yaml，支持 MXSHOP_ 前缀环境变量覆盖。
+// Load 读取 configs/<app>.yaml 引导配置，配置了 nacos 时再从 Nacos 拉 JSON 覆盖。
 func Load(app string) (*Config, error) {
 	v := viper.New()
 	v.SetConfigFile(fmt.Sprintf("configs/%s.yaml", app))
@@ -66,5 +81,50 @@ func Load(app string) (*Config, error) {
 	if err := v.Unmarshal(&cfg); err != nil {
 		return nil, fmt.Errorf("unmarshal config: %w", err)
 	}
+
+	if cfg.Nacos.Host != "" {
+		if err := loadNacos(&cfg); err != nil {
+			return nil, err
+		}
+	}
 	return &cfg, nil
+}
+
+func loadNacos(cfg *Config) error {
+	clientConfig := constant.ClientConfig{
+		NamespaceId:         cfg.Nacos.Namespace,
+		TimeoutMs:           5000,
+		NotLoadCacheAtStart: true,
+		LogDir:              "tmp/nacos/log",
+		CacheDir:            "tmp/nacos/cache",
+		LogLevel:            "info",
+	}
+	if cfg.Nacos.User != "" {
+		clientConfig.Username = cfg.Nacos.User
+		clientConfig.Password = cfg.Nacos.Password
+	}
+
+	client, err := clients.NewConfigClient(vo.NacosClientParam{
+		ClientConfig:  &clientConfig,
+		ServerConfigs: []constant.ServerConfig{{IpAddr: cfg.Nacos.Host, Port: cfg.Nacos.Port}},
+	})
+	if err != nil {
+		return fmt.Errorf("new nacos config client: %w", err)
+	}
+
+	content, err := client.GetConfig(vo.ConfigParam{
+		DataId: cfg.Nacos.DataID,
+		Group:  cfg.Nacos.Group,
+	})
+	if err != nil {
+		return fmt.Errorf("get nacos config %s: %w", cfg.Nacos.DataID, err)
+	}
+	if content == "" {
+		return fmt.Errorf("nacos config %s is empty", cfg.Nacos.DataID)
+	}
+
+	if err := json.Unmarshal([]byte(content), cfg); err != nil {
+		return fmt.Errorf("unmarshal nacos config %s: %w", cfg.Nacos.DataID, err)
+	}
+	return nil
 }
