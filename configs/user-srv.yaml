@@ -1,0 +1,14 @@
+name: user-srv
+env: dev
+server:
+  host: 0.0.0.0
+  port: 50051
+  advertise_addr: host.docker.internal
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: admin123
+  db: mxshop
+consul:
+  address: 127.0.0.1:8500

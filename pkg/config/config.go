@@ -8,12 +8,29 @@ import (
 )
 
 type Server struct {
-	Port int `mapstructure:"port"`
+	Host          string `mapstructure:"host"`
+	Port          int    `mapstructure:"port"`
+	AdvertiseAddr string `mapstructure:"advertise_addr"`
+}
+
+type MySQL struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	User     string `mapstructure:"user"`
+	Password string `mapstructure:"password"`
+	DB       string `mapstructure:"db"`
+}
+
+type Consul struct {
+	Address string `mapstructure:"address"`
 }
 
 type Config struct {
+	Name   string `mapstructure:"name"`
 	Env    string `mapstructure:"env"`
 	Server Server `mapstructure:"server"`
+	MySQL  MySQL  `mapstructure:"mysql"`
+	Consul Consul `mapstructure:"consul"`
 }
 
 // Load 读取 configs/<app>.yaml，支持 MXSHOP_ 前缀环境变量覆盖。
