@@ -25,12 +25,29 @@ type Consul struct {
 	Address string `mapstructure:"address"`
 }
 
+type UserSrv struct {
+	Name string `mapstructure:"name"`
+}
+
+type Redis struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Password string `mapstructure:"password"`
+}
+
+type JWT struct {
+	Key string `mapstructure:"key"`
+}
+
 type Config struct {
-	Name   string `mapstructure:"name"`
-	Env    string `mapstructure:"env"`
-	Server Server `mapstructure:"server"`
-	MySQL  MySQL  `mapstructure:"mysql"`
-	Consul Consul `mapstructure:"consul"`
+	Name    string  `mapstructure:"name"`
+	Env     string  `mapstructure:"env"`
+	Server  Server  `mapstructure:"server"`
+	MySQL   MySQL   `mapstructure:"mysql"`
+	Consul  Consul  `mapstructure:"consul"`
+	UserSrv UserSrv `mapstructure:"user_srv"`
+	Redis   Redis   `mapstructure:"redis"`
+	JWT     JWT     `mapstructure:"jwt"`
 }
 
 // Load 读取 configs/<app>.yaml，支持 MXSHOP_ 前缀环境变量覆盖。

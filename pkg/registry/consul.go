@@ -2,6 +2,8 @@ package registry
 
 import (
 	"fmt"
+	"net"
+	"strconv"
 
 	"github.com/hashicorp/consul/api"
 )
@@ -45,4 +47,31 @@ func Register(consulAddr string, svc Service) (*api.Client, error) {
 
 func Deregister(client *api.Client, serviceID string) error {
 	return client.Agent().ServiceDeregister(serviceID)
+}
+
+// Discover 从 Consul 取一个健康节点，返回 "host:port"。
+func Discover(consulAddr, serviceName string) (string, error) {
+	cfg := api.DefaultConfig()
+	cfg.Address = consulAddr
+
+	client, err := api.NewClient(cfg)
+	if err != nil {
+		return "", fmt.Errorf("new consul client: %w", err)
+	}
+
+	entries, _, err := client.Health().Service(serviceName, "", true, nil)
+	if err != nil {
+		return "", fmt.Errorf("query healthy service %s: %w", serviceName, err)
+	}
+	for _, entry := range entries {
+		if entry.Service == nil {
+			continue
+		}
+		host := entry.Service.Address
+		if host == "" && entry.Node != nil {
+			host = entry.Node.Address
+		}
+		return net.JoinHostPort(host, strconv.Itoa(entry.Service.Port)), nil
+	}
+	return "", fmt.Errorf("no healthy instance for service %s", serviceName)
 }

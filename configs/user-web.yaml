@@ -1,3 +1,15 @@
+name: user-web
 env: dev
 server:
+  host: 0.0.0.0
   port: 8022
+consul:
+  address: 127.0.0.1:8500
+user_srv:
+  name: user-srv
+redis:
+  host: 127.0.0.1
+  port: 6379
+  password: "123456"
+jwt:
+  key: "mxshop-dev-jwt-secret"
