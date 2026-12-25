@@ -26,6 +26,7 @@ func New(h *handler.Handler, jwtKey []byte) *gin.Engine {
 	goods := r.Group("/g/v1/goods")
 	{
 		goods.GET("", h.GoodsList)
+		goods.GET("/search", h.GoodsList)
 		goods.GET("/:id", h.GoodsDetail)
 		goods.GET("/:id/stocks", h.GoodsStocks)
 		goods.POST("", auth, admin, h.GoodsCreate)

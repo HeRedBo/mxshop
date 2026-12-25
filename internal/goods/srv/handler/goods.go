@@ -12,15 +12,17 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
+	"github.com/HeRedBo/mxshop/internal/goods/srv/search"
 )
 
 type GoodsServer struct {
 	goodsv1.UnimplementedGoodsServer
 	db *gorm.DB
+	es *search.Client
 }
 
-func NewGoodsServer(db *gorm.DB) *GoodsServer {
-	return &GoodsServer{db: db}
+func NewGoodsServer(db *gorm.DB, es *search.Client) *GoodsServer {
+	return &GoodsServer{db: db, es: es}
 }
 
 var _ goodsv1.GoodsServer = (*GoodsServer)(nil)
@@ -171,38 +173,19 @@ func (s *GoodsServer) tabCategoryIDs() ([]int32, error) {
 }
 
 func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterRequest) (*goodsv1.GoodsListResponse, error) {
-	query := s.db.Model(&model.Goods{})
-
-	if req.KeyWords != "" {
-		query = query.Where("name LIKE ?", "%"+req.KeyWords+"%")
-	}
-	if req.IsHot {
-		query = query.Where("is_hot = ?", true)
-	}
-	if req.IsNew {
-		query = query.Where("is_new = ?", true)
-	}
-	if req.PriceMin > 0 {
-		query = query.Where("shop_price >= ?", req.PriceMin)
-	}
-	if req.PriceMax > 0 {
-		query = query.Where("shop_price <= ?", req.PriceMax)
-	}
-	if req.Brand > 0 {
-		query = query.Where("brands_id = ?", req.Brand)
-	}
-
+	var tabCategoryIDs []int32
 	if req.IsTab {
-		categoryIDs, err := s.tabCategoryIDs()
+		ids, err := s.tabCategoryIDs()
 		if err != nil {
 			return nil, err
 		}
-		if len(categoryIDs) == 0 {
-			return &goodsv1.GoodsListResponse{}, nil
+		if len(ids) == 0 {
+			return &goodsv1.GoodsListResponse{Total: 0, Data: []*goodsv1.GoodsInfoResponse{}}, nil
 		}
-		query = query.Where("category_id IN ?", categoryIDs)
+		tabCategoryIDs = ids
 	}
 
+	var categoryIDs []int32
 	if req.TopCategory > 0 {
 		var category model.Category
 		if err := s.db.First(&category, req.TopCategory).Error; err != nil {
@@ -212,32 +195,53 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterReq
 			zap.L().Error("find top category failed", zap.Error(err))
 			return nil, status.Error(codes.Internal, "查询商品列表失败")
 		}
-		categoryIDs, err := s.categoryIDsByLevel(category)
+		ids, err := s.categoryIDsByLevel(category)
 		if err != nil {
 			return nil, err
 		}
-		if len(categoryIDs) == 0 {
-			return &goodsv1.GoodsListResponse{}, nil
+		if len(ids) == 0 {
+			return &goodsv1.GoodsListResponse{Total: 0, Data: []*goodsv1.GoodsInfoResponse{}}, nil
 		}
-		query = query.Where("category_id IN ?", categoryIDs)
+		categoryIDs = ids
 	}
 
-	var total int64
-	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {
-		zap.L().Error("count goods failed", zap.Error(err))
-		return nil, status.Error(codes.Internal, "查询商品列表失败")
+	ids, total, err := s.es.Search(ctx, search.SearchParams{
+		Keywords:       req.KeyWords,
+		IsHot:          req.IsHot,
+		IsNew:          req.IsNew,
+		PriceMin:       req.PriceMin,
+		PriceMax:       req.PriceMax,
+		Brand:          req.Brand,
+		CategoryIDs:    categoryIDs,
+		TabCategoryIDs: tabCategoryIDs,
+		Pages:          req.Pages,
+		PagePerNums:    req.PagePerNums,
+	})
+	if err != nil {
+		zap.L().Error("搜索商品失败", zap.Error(err))
+		return nil, status.Error(codes.Internal, "搜索商品失败")
+	}
+	if total == 0 || len(ids) == 0 {
+		return &goodsv1.GoodsListResponse{Total: int32(total), Data: []*goodsv1.GoodsInfoResponse{}}, nil
 	}
 
 	var goods []model.Goods
-	if err := query.Session(&gorm.Session{}).
-		Scopes(paginate(int(req.Pages), int(req.PagePerNums))).
-		Order("id ASC").
-		Find(&goods).Error; err != nil {
+	if err := s.db.Where("id IN ?", ids).Find(&goods).Error; err != nil {
 		zap.L().Error("find goods failed", zap.Error(err))
 		return nil, status.Error(codes.Internal, "查询商品列表失败")
 	}
+	goodsMap := make(map[int32]model.Goods, len(goods))
+	for _, g := range goods {
+		goodsMap[g.ID] = g
+	}
+	ordered := make([]model.Goods, 0, len(ids))
+	for _, id := range ids {
+		if g, ok := goodsMap[id]; ok {
+			ordered = append(ordered, g)
+		}
+	}
 
-	data, err := s.goodsToResponses(goods)
+	data, err := s.goodsToResponses(ordered)
 	if err != nil {
 		return nil, err
 	}
@@ -322,6 +326,9 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		zap.L().Error("create goods failed", zap.Error(err))
 		return nil, status.Error(codes.Internal, "创建商品失败")
 	}
+	if err := s.es.IndexDoc(ctx, search.DocFromModel(goods)); err != nil {
+		zap.L().Error("同步商品到 Elasticsearch 失败", zap.Int32("goods_id", goods.ID), zap.Error(err))
+	}
 	return modelToResponse(goods, category, brand), nil
 }
 
@@ -336,6 +343,9 @@ func (s *GoodsServer) DeleteGoods(ctx context.Context, req *goodsv1.DeleteGoodsI
 	}
 	if result.RowsAffected == 0 {
 		return nil, status.Error(codes.NotFound, "商品不存在")
+	}
+	if err := s.es.DeleteDoc(ctx, req.Id); err != nil {
+		zap.L().Error("从 Elasticsearch 删除商品失败", zap.Int32("goods_id", req.Id), zap.Error(err))
 	}
 	return &emptypb.Empty{}, nil
 }
@@ -386,6 +396,9 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 	if err := s.db.Save(&goods).Error; err != nil {
 		zap.L().Error("update goods failed", zap.Error(err))
 		return nil, status.Error(codes.Internal, "更新商品失败")
+	}
+	if err := s.es.IndexDoc(ctx, search.DocFromModel(goods)); err != nil {
+		zap.L().Error("同步商品到 Elasticsearch 失败", zap.Int32("goods_id", goods.ID), zap.Error(err))
 	}
 	return &emptypb.Empty{}, nil
 }

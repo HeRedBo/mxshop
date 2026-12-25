@@ -69,6 +69,14 @@ type OSSConfig struct {
 	Providers map[string]OSSProvider `mapstructure:"providers" json:"providers"`
 }
 
+type Es struct {
+	Host     string `mapstructure:"host"     json:"host"`
+	Port     int    `mapstructure:"port"     json:"port"`
+	User     string `mapstructure:"user"     json:"user"`
+	Password string `mapstructure:"password" json:"password"`
+	Index    string `mapstructure:"index"    json:"index"`
+}
+
 type Redis struct {
 	Host     string `mapstructure:"host" json:"host"`
 	Port     int    `mapstructure:"port" json:"port"`
@@ -100,6 +108,7 @@ type Config struct {
 	InventorySrv InventorySrv `mapstructure:"inventory_srv" json:"inventory_srv"`
 	OrderSrv     OrderSrv     `mapstructure:"order_srv" json:"order_srv"`
 	Redis        Redis        `mapstructure:"redis" json:"redis"`
+	Es           Es           `mapstructure:"es" json:"es"`
 	JWT          JWT          `mapstructure:"jwt" json:"jwt"`
 	AliPay       AliPay       `mapstructure:"alipay" json:"alipay"`
 	OSS          OSSConfig    `mapstructure:"oss" json:"oss"`

@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -11,37 +12,45 @@ import (
 	"github.com/HeRedBo/mxshop/internal/goods/web/forms"
 )
 
+// firstQuery 按 keys 顺序返回第一个存在且值非空的 query 参数，短名放前面以保证短名优先。
+func firstQuery(c *gin.Context, keys ...string) string {
+	for _, key := range keys {
+		if v := c.Query(key); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func parseFlag(v string) bool {
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
 func (h *Handler) GoodsList(c *gin.Context) {
 	req := &goodsv1.GoodsFilterRequest{}
 
-	priceMin, _ := strconv.ParseInt(c.DefaultQuery("pmin", "0"), 10, 64)
+	priceMin, _ := strconv.ParseInt(firstQuery(c, "pmin", "price_min"), 10, 64)
 	req.PriceMin = priceMin
 
-	priceMax, _ := strconv.ParseInt(c.DefaultQuery("pmax", "0"), 10, 64)
+	priceMax, _ := strconv.ParseInt(firstQuery(c, "pmax", "price_max"), 10, 64)
 	req.PriceMax = priceMax
 
-	if c.DefaultQuery("ih", "0") == "1" {
-		req.IsHot = true
-	}
-	if c.DefaultQuery("in", "0") == "1" {
-		req.IsNew = true
-	}
-	if c.DefaultQuery("it", "0") == "1" {
-		req.IsTab = true
-	}
+	req.IsHot = parseFlag(firstQuery(c, "ih", "is_hot"))
+	req.IsNew = parseFlag(firstQuery(c, "in", "is_new"))
+	req.IsTab = parseFlag(firstQuery(c, "it", "is_tab"))
 
-	topCategory, _ := strconv.Atoi(c.DefaultQuery("c", "0"))
+	topCategory, _ := strconv.Atoi(firstQuery(c, "c", "top_category"))
 	req.TopCategory = int32(topCategory)
 
-	pages, _ := strconv.Atoi(c.DefaultQuery("p", "0"))
+	pages, _ := strconv.Atoi(firstQuery(c, "p", "pages"))
 	req.Pages = int32(pages)
 
-	pagePerNums, _ := strconv.Atoi(c.DefaultQuery("pnum", "0"))
+	pagePerNums, _ := strconv.Atoi(firstQuery(c, "pnum", "page_per_nums"))
 	req.PagePerNums = int32(pagePerNums)
 
-	req.KeyWords = c.DefaultQuery("q", "")
+	req.KeyWords = firstQuery(c, "q", "keywords")
 
-	brand, _ := strconv.Atoi(c.DefaultQuery("b", "0"))
+	brand, _ := strconv.Atoi(firstQuery(c, "b", "brand"))
 	req.Brand = int32(brand)
 
 	rsp, err := h.goodsSrv.GoodsList(c.Request.Context(), req)

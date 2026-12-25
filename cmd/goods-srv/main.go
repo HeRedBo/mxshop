@@ -8,6 +8,7 @@ import (
 	"net"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -21,6 +22,7 @@ import (
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/handler"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
+	"github.com/HeRedBo/mxshop/internal/goods/srv/search"
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
 	"github.com/HeRedBo/mxshop/pkg/registry"
@@ -51,6 +53,18 @@ func main() {
 		zap.L().Fatal("auto migrate failed", zap.Error(err))
 	}
 
+	esClient, err := search.New(cfg.Es)
+	if err != nil {
+		zap.L().Fatal("init elasticsearch failed", zap.Error(err))
+	}
+	ensureCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if err := esClient.EnsureIndex(ensureCtx); err != nil {
+		cancel()
+		zap.L().Fatal("ensure elasticsearch index failed", zap.Error(err))
+	}
+	cancel()
+	zap.L().Info("elasticsearch 已初始化", zap.String("index", esClient.Index()))
+
 	listenAddr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 	lis, err := net.Listen("tcp", listenAddr)
 	if err != nil {
@@ -58,7 +72,7 @@ func main() {
 	}
 
 	s := grpc.NewServer()
-	goodsv1.RegisterGoodsServer(s, handler.NewGoodsServer(db))
+	goodsv1.RegisterGoodsServer(s, handler.NewGoodsServer(db, esClient))
 
 	hs := health.NewServer()
 	grpc_health_v1.RegisterHealthServer(s, hs)
