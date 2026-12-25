@@ -1,0 +1,20 @@
+syntax = "proto3";
+import "google/protobuf/empty.proto";
+option go_package = "github.com/HeRedBo/mxshop/api/proto/inventory/v1;inventoryv1";
+
+service Inventory {
+    rpc SetInv(GoodsInvInfo) returns (google.protobuf.Empty); // 设置库存（不存在则创建，存在则覆盖）
+    rpc InvDetail(GoodsInvInfo) returns (GoodsInvInfo); // 获取库存
+    rpc Sell(SellInfo) returns (google.protobuf.Empty); // 扣减库存
+    rpc Reback(SellInfo) returns (google.protobuf.Empty); // 归还库存
+}
+
+message GoodsInvInfo {
+    int32 goodsId = 1;
+    int32 num = 2;
+}
+
+message SellInfo {
+    repeated GoodsInvInfo goodsInfo = 1;
+    string orderSn = 2;
+}
