@@ -55,6 +55,10 @@ type OrderSrv struct {
 	Name string `mapstructure:"name" json:"name"`
 }
 
+type UseropSrv struct {
+	Name string `mapstructure:"name" json:"name"`
+}
+
 type OSSProvider struct {
 	AccessKeyID     string `mapstructure:"access_key_id" json:"access_key_id"`
 	AccessKeySecret string `mapstructure:"access_key_secret" json:"access_key_secret"`
@@ -107,6 +111,7 @@ type Config struct {
 	GoodsSrv     GoodsSrv     `mapstructure:"goods_srv" json:"goods_srv"`
 	InventorySrv InventorySrv `mapstructure:"inventory_srv" json:"inventory_srv"`
 	OrderSrv     OrderSrv     `mapstructure:"order_srv" json:"order_srv"`
+	UseropSrv    UseropSrv    `mapstructure:"userop_srv" json:"userop_srv"`
 	Redis        Redis        `mapstructure:"redis" json:"redis"`
 	Es           Es           `mapstructure:"es" json:"es"`
 	JWT          JWT          `mapstructure:"jwt" json:"jwt"`

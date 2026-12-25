@@ -1,0 +1,10 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/userop-srv ./cmd/userop-srv"
+  bin = "./tmp/userop-srv"
+  include_dir = ["cmd/userop-srv", "internal/userop/srv", "pkg", "api"]
+  include_ext = ["go"]
+  exclude_dir = ["tmp", ".git", "docs"]
+  delay = 1000

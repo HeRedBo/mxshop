@@ -1,0 +1,86 @@
+syntax = "proto3";
+import "google/protobuf/empty.proto";
+option go_package = "github.com/HeRedBo/mxshop/api/proto/userop/v1;useropv1";
+
+service UserOp {
+    // 收藏
+    rpc GetFavList(UserFavRequest) returns (UserFavListResponse); // 获取用户收藏列表
+    rpc AddUserFav(UserFavRequest) returns (google.protobuf.Empty); // 添加收藏
+    rpc DeleteUserFav(UserFavRequest) returns (google.protobuf.Empty); // 删除收藏
+    rpc GetUserFavDetail(UserFavRequest) returns (google.protobuf.Empty); // 获取收藏详情
+
+    // 收货地址
+    rpc GetAddressList(AddressRequest) returns (AddressListResponse); // 获取收货地址列表
+    rpc CreateAddress(AddressRequest) returns (AddressResponse); // 新增收货地址
+    rpc UpdateAddress(AddressRequest) returns (google.protobuf.Empty); // 修改收货地址
+    rpc DeleteAddress(AddressRequest) returns (google.protobuf.Empty); // 删除收货地址
+
+    // 留言
+    rpc MessageList(MessageRequest) returns (MessageListResponse); // 获取留言列表
+    rpc CreateMessage(MessageRequest) returns (MessageResponse); // 新增留言
+}
+
+message UserFavRequest {
+    int32 userId = 1;
+    int32 goodsId = 2;
+}
+
+message UserFavResponse {
+    int32 userId = 1;
+    int32 goodsId = 2;
+}
+
+message UserFavListResponse {
+    int32 total = 1;
+    repeated UserFavResponse data = 2;
+}
+
+message AddressRequest {
+    int32 id = 1;
+    int32 userId = 2;
+    string province = 3;
+    string city = 4;
+    string district = 5;
+    string address = 6;
+    string signerName = 7;
+    string signerMobile = 8;
+}
+
+message AddressResponse {
+    int32 id = 1;
+    int32 userId = 2;
+    string province = 3;
+    string city = 4;
+    string district = 5;
+    string address = 6;
+    string signerName = 7;
+    string signerMobile = 8;
+}
+
+message AddressListResponse {
+    int32 total = 1;
+    repeated AddressResponse data = 2;
+}
+
+message MessageRequest {
+    int32 id = 1;
+    int32 userId = 2;
+    int32 messageType = 3;
+    string subject = 4;
+    string message = 5;
+    string file = 6;
+}
+
+message MessageResponse {
+    int32 id = 1;
+    int32 userId = 2;
+    int32 messageType = 3;
+    string subject = 4;
+    string message = 5;
+    string file = 6;
+}
+
+message MessageListResponse {
+    int32 total = 1;
+    repeated MessageResponse data = 2;
+}
