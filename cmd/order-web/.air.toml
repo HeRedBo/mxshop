@@ -1,0 +1,10 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/order-web ./cmd/order-web"
+  bin = "./tmp/order-web"
+  include_dir = ["cmd/order-web", "internal/order/web", "internal/user/web/middleware", "internal/user/web/validator", "pkg", "api"]
+  include_ext = ["go"]
+  exclude_dir = ["tmp", ".git", "docs"]
+  delay = 1000

@@ -47,6 +47,14 @@ type GoodsSrv struct {
 	Name string `mapstructure:"name" json:"name"`
 }
 
+type InventorySrv struct {
+	Name string `mapstructure:"name" json:"name"`
+}
+
+type OrderSrv struct {
+	Name string `mapstructure:"name" json:"name"`
+}
+
 type OSSProvider struct {
 	AccessKeyID     string `mapstructure:"access_key_id" json:"access_key_id"`
 	AccessKeySecret string `mapstructure:"access_key_secret" json:"access_key_secret"`
@@ -72,18 +80,29 @@ type JWT struct {
 	Key string `mapstructure:"key" json:"key"`
 }
 
+type AliPay struct {
+	AppID        string `mapstructure:"app_id" json:"app_id"`
+	PrivateKey   string `mapstructure:"private_key" json:"private_key"`
+	AliPublicKey string `mapstructure:"ali_public_key" json:"ali_public_key"`
+	NotifyURL    string `mapstructure:"notify_url" json:"notify_url"`
+	ReturnURL    string `mapstructure:"return_url" json:"return_url"`
+}
+
 type Config struct {
-	Name     string    `mapstructure:"name" json:"name"`
-	Env      string    `mapstructure:"env" json:"env"`
-	Server   Server    `mapstructure:"server" json:"server"`
-	MySQL    MySQL     `mapstructure:"mysql" json:"mysql"`
-	Consul   Consul    `mapstructure:"consul" json:"consul"`
-	Nacos    Nacos     `mapstructure:"nacos" json:"nacos"`
-	UserSrv  UserSrv   `mapstructure:"user_srv" json:"user_srv"`
-	GoodsSrv GoodsSrv  `mapstructure:"goods_srv" json:"goods_srv"`
-	Redis    Redis     `mapstructure:"redis" json:"redis"`
-	JWT      JWT       `mapstructure:"jwt" json:"jwt"`
-	OSS      OSSConfig `mapstructure:"oss" json:"oss"`
+	Name         string       `mapstructure:"name" json:"name"`
+	Env          string       `mapstructure:"env" json:"env"`
+	Server       Server       `mapstructure:"server" json:"server"`
+	MySQL        MySQL        `mapstructure:"mysql" json:"mysql"`
+	Consul       Consul       `mapstructure:"consul" json:"consul"`
+	Nacos        Nacos        `mapstructure:"nacos" json:"nacos"`
+	UserSrv      UserSrv      `mapstructure:"user_srv" json:"user_srv"`
+	GoodsSrv     GoodsSrv     `mapstructure:"goods_srv" json:"goods_srv"`
+	InventorySrv InventorySrv `mapstructure:"inventory_srv" json:"inventory_srv"`
+	OrderSrv     OrderSrv     `mapstructure:"order_srv" json:"order_srv"`
+	Redis        Redis        `mapstructure:"redis" json:"redis"`
+	JWT          JWT          `mapstructure:"jwt" json:"jwt"`
+	AliPay       AliPay       `mapstructure:"alipay" json:"alipay"`
+	OSS          OSSConfig    `mapstructure:"oss" json:"oss"`
 }
 
 // Load 读取 configs/<app>.yaml 引导配置，配置了 nacos 时再从 Nacos 拉 JSON 覆盖。
