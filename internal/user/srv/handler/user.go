@@ -14,6 +14,7 @@ import (
 
 	userv1 "github.com/HeRedBo/mxshop/api/proto/user/v1"
 	"github.com/HeRedBo/mxshop/internal/user/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 type UserServer struct {
@@ -60,13 +61,13 @@ func paginate(page, pageSize int) func(db *gorm.DB) *gorm.DB {
 func (s *UserServer) GetUserList(ctx context.Context, req *userv1.PageInfo) (*userv1.UserListResponse, error) {
 	var total int64
 	if err := s.db.Model(&model.User{}).Count(&total).Error; err != nil {
-		zap.L().Error("count users failed", zap.Error(err))
+		zap.L().Error("count users failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询用户列表失败")
 	}
 
 	var users []model.User
 	if err := s.db.Scopes(paginate(int(req.Pn), int(req.PSize))).Find(&users).Error; err != nil {
-		zap.L().Error("find users failed", zap.Error(err))
+		zap.L().Error("find users failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询用户列表失败")
 	}
 
@@ -83,7 +84,7 @@ func (s *UserServer) GetUserByMobile(ctx context.Context, req *userv1.MobileRequ
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "用户不存在")
 		}
-		zap.L().Error("get user by mobile failed", zap.Error(err))
+		zap.L().Error("get user by mobile failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询用户失败")
 	}
 	return modelToResponse(user), nil
@@ -95,7 +96,7 @@ func (s *UserServer) GetUserById(ctx context.Context, req *userv1.IdRequest) (*u
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "用户不存在")
 		}
-		zap.L().Error("get user by id failed", zap.Error(err))
+		zap.L().Error("get user by id failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询用户失败")
 	}
 	return modelToResponse(user), nil
@@ -104,7 +105,7 @@ func (s *UserServer) GetUserById(ctx context.Context, req *userv1.IdRequest) (*u
 func (s *UserServer) CreateUser(ctx context.Context, req *userv1.CreateUserInfo) (*userv1.UserInfoResponse, error) {
 	var count int64
 	if err := s.db.Model(&model.User{}).Where(&model.User{Mobile: req.Mobile}).Count(&count).Error; err != nil {
-		zap.L().Error("check user mobile failed", zap.Error(err))
+		zap.L().Error("check user mobile failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建用户失败")
 	}
 	if count > 0 {
@@ -113,7 +114,7 @@ func (s *UserServer) CreateUser(ctx context.Context, req *userv1.CreateUserInfo)
 
 	hashed, err := bcrypt.GenerateFromPassword([]byte(req.PassWord), bcrypt.DefaultCost)
 	if err != nil {
-		zap.L().Error("hash password failed", zap.Error(err))
+		zap.L().Error("hash password failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建用户失败")
 	}
 
@@ -123,7 +124,7 @@ func (s *UserServer) CreateUser(ctx context.Context, req *userv1.CreateUserInfo)
 		NickName: req.NickName,
 	}
 	if err := s.db.Create(&user).Error; err != nil {
-		zap.L().Error("create user failed", zap.Error(err))
+		zap.L().Error("create user failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建用户失败")
 	}
 	return modelToResponse(user), nil
@@ -135,7 +136,7 @@ func (s *UserServer) UpdateUser(ctx context.Context, req *userv1.UpdateUserInfo)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "用户不存在")
 		}
-		zap.L().Error("get user failed", zap.Error(err))
+		zap.L().Error("get user failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新用户失败")
 	}
 
@@ -147,7 +148,7 @@ func (s *UserServer) UpdateUser(ctx context.Context, req *userv1.UpdateUserInfo)
 	}
 
 	if err := s.db.Save(&user).Error; err != nil {
-		zap.L().Error("update user failed", zap.Error(err))
+		zap.L().Error("update user failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新用户失败")
 	}
 	return &emptypb.Empty{}, nil

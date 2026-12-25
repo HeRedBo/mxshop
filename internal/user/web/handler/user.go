@@ -15,6 +15,7 @@ import (
 	userv1 "github.com/HeRedBo/mxshop/api/proto/user/v1"
 	"github.com/HeRedBo/mxshop/internal/user/web/forms"
 	"github.com/HeRedBo/mxshop/internal/user/web/middleware"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) Register(c *gin.Context) {
@@ -31,7 +32,7 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		zap.L().Error("get sms code failed", zap.String("mobile", form.Mobile), zap.Error(err))
+		zap.L().Error("get sms code failed", zap.String("mobile", form.Mobile), zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"msg": "内部错误"})
 		return
 	}
@@ -46,14 +47,14 @@ func (h *Handler) Register(c *gin.Context) {
 		NickName: form.Mobile,
 	})
 	if err != nil {
-		zap.L().Error("create user failed", zap.Error(err))
+		zap.L().Error("create user failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
 
 	token, expiresAt, err := middleware.GenerateToken(h.jwtKey, uint(user.Id), user.NickName, uint(user.Role))
 	if err != nil {
-		zap.L().Error("generate token failed", zap.Error(err))
+		zap.L().Error("generate token failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"msg": "生成token失败"})
 		return
 	}
@@ -85,7 +86,7 @@ func (h *Handler) PassWordLogin(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"mobile": "用户不存在"})
 			return
 		}
-		zap.L().Error("get user by mobile failed", zap.Error(err))
+		zap.L().Error("get user by mobile failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -95,7 +96,7 @@ func (h *Handler) PassWordLogin(c *gin.Context) {
 		EncryptedPassword: rsp.PassWord,
 	})
 	if err != nil {
-		zap.L().Error("check password failed", zap.Error(err))
+		zap.L().Error("check password failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"password": "登录失败"})
 		return
 	}
@@ -106,7 +107,7 @@ func (h *Handler) PassWordLogin(c *gin.Context) {
 
 	token, expiresAt, err := middleware.GenerateToken(h.jwtKey, uint(rsp.Id), rsp.NickName, uint(rsp.Role))
 	if err != nil {
-		zap.L().Error("generate token failed", zap.Error(err))
+		zap.L().Error("generate token failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"msg": "生成token失败"})
 		return
 	}
@@ -122,7 +123,7 @@ func (h *Handler) PassWordLogin(c *gin.Context) {
 func (h *Handler) GetUserList(c *gin.Context) {
 	if raw, ok := c.Get("claims"); ok {
 		if claims, ok := raw.(*middleware.Claims); ok {
-			zap.L().Info("get user list", zap.Uint("user_id", claims.ID))
+			zap.L().Info("get user list", zap.Uint("user_id", claims.ID), tracing.WithTraceID(c.Request.Context()))
 		}
 	}
 
@@ -134,7 +135,7 @@ func (h *Handler) GetUserList(c *gin.Context) {
 		PSize: uint32(psize),
 	})
 	if err != nil {
-		zap.L().Error("get user list failed", zap.Error(err))
+		zap.L().Error("get user list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

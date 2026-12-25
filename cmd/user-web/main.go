@@ -24,6 +24,7 @@ import (
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
 	"github.com/HeRedBo/mxshop/pkg/registry"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func main() {
@@ -35,6 +36,11 @@ func main() {
 		log.Fatalf("init logger: %v", err)
 	}
 	defer zap.L().Sync()
+
+	shutdownTracing, err := tracing.Init(cfg.Name, cfg.Tracing)
+	if err != nil {
+		zap.L().Fatal("init tracing failed", zap.Error(err))
+	}
 
 	if err := validator.Init(); err != nil {
 		zap.L().Fatal("init validator failed", zap.Error(err))
@@ -55,14 +61,14 @@ func main() {
 	if err != nil {
 		zap.L().Fatal("discover user-srv failed", zap.Error(err))
 	}
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), tracing.GRPCClientOption())
 	if err != nil {
 		zap.L().Fatal("connect user-srv failed", zap.Error(err))
 	}
 	userClient := userv1.NewUserClient(conn)
 
 	h := handler.New(userClient, rdb, []byte(cfg.JWT.Key))
-	r := router.New(h, []byte(cfg.JWT.Key))
+	r := router.New(h, []byte(cfg.JWT.Key), cfg.Name)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
@@ -96,5 +102,10 @@ func main() {
 	}
 	_ = conn.Close()
 	_ = rdb.Close()
+	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer traceCancel()
+	if err := shutdownTracing(traceCtx); err != nil {
+		zap.L().Error("shutdown tracing failed", zap.Error(err))
+	}
 	zap.L().Info("user-web 已退出")
 }

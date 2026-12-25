@@ -100,6 +100,11 @@ type AliPay struct {
 	ReturnURL    string `mapstructure:"return_url" json:"return_url"`
 }
 
+type Tracing struct {
+	Endpoint   string  `mapstructure:"endpoint" json:"endpoint"`
+	SampleRate float64 `mapstructure:"sample_rate" json:"sample_rate"`
+}
+
 type Config struct {
 	Name         string       `mapstructure:"name" json:"name"`
 	Env          string       `mapstructure:"env" json:"env"`
@@ -117,6 +122,7 @@ type Config struct {
 	JWT          JWT          `mapstructure:"jwt" json:"jwt"`
 	AliPay       AliPay       `mapstructure:"alipay" json:"alipay"`
 	OSS          OSSConfig    `mapstructure:"oss" json:"oss"`
+	Tracing      Tracing      `mapstructure:"tracing" json:"tracing"`
 }
 
 // Load 读取 configs/<app>.yaml 引导配置，配置了 nacos 时再从 Nacos 拉 JSON 覆盖。
