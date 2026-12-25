@@ -1,0 +1,6 @@
+nacos:
+  host: 127.0.0.1
+  port: 8848
+  namespace: ""
+  group: dev
+  data_id: oss-web.json

@@ -7,11 +7,13 @@ import (
 
 	"github.com/HeRedBo/mxshop/internal/user/web/handler"
 	"github.com/HeRedBo/mxshop/internal/user/web/middleware"
+	pkgmiddleware "github.com/HeRedBo/mxshop/pkg/middleware"
 )
 
 func New(h *handler.Handler, jwtKey []byte) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
+	r.Use(pkgmiddleware.Cors())
 
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})

@@ -43,6 +43,24 @@ type UserSrv struct {
 	Name string `mapstructure:"name" json:"name"`
 }
 
+type GoodsSrv struct {
+	Name string `mapstructure:"name" json:"name"`
+}
+
+type OSSProvider struct {
+	AccessKeyID     string `mapstructure:"access_key_id" json:"access_key_id"`
+	AccessKeySecret string `mapstructure:"access_key_secret" json:"access_key_secret"`
+	Host            string `mapstructure:"host" json:"host"`
+	UploadDir       string `mapstructure:"upload_dir" json:"upload_dir"`
+	CallbackURL     string `mapstructure:"callback_url" json:"callback_url"`
+	ExpireSeconds   int64  `mapstructure:"expire_seconds" json:"expire_seconds"`
+}
+
+type OSSConfig struct {
+	Provider  string                 `mapstructure:"provider" json:"provider"`
+	Providers map[string]OSSProvider `mapstructure:"providers" json:"providers"`
+}
+
 type Redis struct {
 	Host     string `mapstructure:"host" json:"host"`
 	Port     int    `mapstructure:"port" json:"port"`
@@ -54,15 +72,17 @@ type JWT struct {
 }
 
 type Config struct {
-	Name    string  `mapstructure:"name" json:"name"`
-	Env     string  `mapstructure:"env" json:"env"`
-	Server  Server  `mapstructure:"server" json:"server"`
-	MySQL   MySQL   `mapstructure:"mysql" json:"mysql"`
-	Consul  Consul  `mapstructure:"consul" json:"consul"`
-	Nacos   Nacos   `mapstructure:"nacos" json:"nacos"`
-	UserSrv UserSrv `mapstructure:"user_srv" json:"user_srv"`
-	Redis   Redis   `mapstructure:"redis" json:"redis"`
-	JWT     JWT     `mapstructure:"jwt" json:"jwt"`
+	Name     string    `mapstructure:"name" json:"name"`
+	Env      string    `mapstructure:"env" json:"env"`
+	Server   Server    `mapstructure:"server" json:"server"`
+	MySQL    MySQL     `mapstructure:"mysql" json:"mysql"`
+	Consul   Consul    `mapstructure:"consul" json:"consul"`
+	Nacos    Nacos     `mapstructure:"nacos" json:"nacos"`
+	UserSrv  UserSrv   `mapstructure:"user_srv" json:"user_srv"`
+	GoodsSrv GoodsSrv  `mapstructure:"goods_srv" json:"goods_srv"`
+	Redis    Redis     `mapstructure:"redis" json:"redis"`
+	JWT      JWT       `mapstructure:"jwt" json:"jwt"`
+	OSS      OSSConfig `mapstructure:"oss" json:"oss"`
 }
 
 // Load 读取 configs/<app>.yaml 引导配置，配置了 nacos 时再从 Nacos 拉 JSON 覆盖。
