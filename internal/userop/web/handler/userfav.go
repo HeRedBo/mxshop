@@ -10,6 +10,7 @@ import (
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	useropv1 "github.com/HeRedBo/mxshop/api/proto/userop/v1"
 	"github.com/HeRedBo/mxshop/internal/userop/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) UserFavList(c *gin.Context) {
@@ -21,7 +22,7 @@ func (h *Handler) UserFavList(c *gin.Context) {
 
 	rsp, err := h.useropSrv.GetFavList(c.Request.Context(), &useropv1.UserFavRequest{UserId: int32(claims.ID)})
 	if err != nil {
-		zap.L().Error("get user fav list failed", zap.Error(err))
+		zap.L().Error("get user fav list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -36,7 +37,7 @@ func (h *Handler) UserFavList(c *gin.Context) {
 	}
 	goodsRsp, err := h.goodsSrv.BatchGetGoods(c.Request.Context(), &goodsv1.BatchGoodsIdInfo{Id: ids})
 	if err != nil {
-		zap.L().Error("batch get goods failed", zap.Error(err))
+		zap.L().Error("batch get goods failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -76,7 +77,7 @@ func (h *Handler) UserFavCreate(c *gin.Context) {
 	}
 
 	if _, err := h.goodsSrv.GetGoodsDetail(c.Request.Context(), &goodsv1.GoodInfoRequest{Id: form.GoodsID}); err != nil {
-		zap.L().Error("get goods detail failed", zap.Error(err))
+		zap.L().Error("get goods detail failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -85,7 +86,7 @@ func (h *Handler) UserFavCreate(c *gin.Context) {
 		UserId:  int32(claims.ID),
 		GoodsId: form.GoodsID,
 	}); err != nil {
-		zap.L().Error("add user fav failed", zap.Error(err))
+		zap.L().Error("add user fav failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -110,7 +111,7 @@ func (h *Handler) UserFavDetail(c *gin.Context) {
 		UserId:  int32(claims.ID),
 		GoodsId: int32(id),
 	}); err != nil {
-		zap.L().Error("get user fav detail failed", zap.Error(err))
+		zap.L().Error("get user fav detail failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -135,7 +136,7 @@ func (h *Handler) UserFavDelete(c *gin.Context) {
 		UserId:  int32(claims.ID),
 		GoodsId: int32(id),
 	}); err != nil {
-		zap.L().Error("delete user fav failed", zap.Error(err))
+		zap.L().Error("delete user fav failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

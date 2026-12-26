@@ -17,6 +17,7 @@ import (
 	"github.com/HeRedBo/mxshop/internal/oss/web/router"
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 const defaultProviderName = "aliyun"
@@ -30,6 +31,11 @@ func main() {
 		log.Fatalf("init logger: %v", err)
 	}
 	defer zap.L().Sync()
+
+	shutdownTracing, err := tracing.Init(cfg.Name, cfg.Tracing)
+	if err != nil {
+		zap.L().Fatal("init tracing failed", zap.Error(err))
+	}
 
 	defaultProvider := cfg.OSS.Provider
 	if defaultProvider == "" {
@@ -69,7 +75,7 @@ func main() {
 	}
 
 	h := handler.New(signers, creds, defaultProvider)
-	r := router.New(h)
+	r := router.New(h, cfg.Name)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
@@ -100,6 +106,11 @@ func main() {
 	defer shutdownCancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		zap.L().Error("shutdown server failed", zap.Error(err))
+	}
+	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer traceCancel()
+	if err := shutdownTracing(traceCtx); err != nil {
+		zap.L().Error("shutdown tracing failed", zap.Error(err))
 	}
 	zap.L().Info("oss-web 已退出")
 }

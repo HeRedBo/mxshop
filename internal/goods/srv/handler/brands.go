@@ -12,18 +12,19 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (s *GoodsServer) BrandList(ctx context.Context, req *goodsv1.BrandFilterRequest) (*goodsv1.BrandListResponse, error) {
 	var total int64
 	if err := s.db.Model(&model.Brands{}).Count(&total).Error; err != nil {
-		zap.L().Error("count brands failed", zap.Error(err))
+		zap.L().Error("count brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌列表失败")
 	}
 
 	var brands []model.Brands
 	if err := s.db.Scopes(paginate(int(req.Pages), int(req.PagePerNums))).Order("id ASC").Find(&brands).Error; err != nil {
-		zap.L().Error("find brands failed", zap.Error(err))
+		zap.L().Error("find brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌列表失败")
 	}
 
@@ -41,7 +42,7 @@ func (s *GoodsServer) BrandList(ctx context.Context, req *goodsv1.BrandFilterReq
 func (s *GoodsServer) CreateBrand(ctx context.Context, req *goodsv1.BrandRequest) (*goodsv1.BrandInfoResponse, error) {
 	var count int64
 	if err := s.db.Model(&model.Brands{}).Where("name = ?", req.Name).Count(&count).Error; err != nil {
-		zap.L().Error("check brand name failed", zap.Error(err))
+		zap.L().Error("check brand name failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建品牌失败")
 	}
 	if count > 0 {
@@ -53,7 +54,7 @@ func (s *GoodsServer) CreateBrand(ctx context.Context, req *goodsv1.BrandRequest
 		Logo: req.Logo,
 	}
 	if err := s.db.Create(&brand).Error; err != nil {
-		zap.L().Error("create brand failed", zap.Error(err))
+		zap.L().Error("create brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建品牌失败")
 	}
 	return &goodsv1.BrandInfoResponse{
@@ -69,7 +70,7 @@ func (s *GoodsServer) DeleteBrand(ctx context.Context, req *goodsv1.BrandRequest
 	}
 	result := s.db.Delete(&model.Brands{}, req.Id)
 	if result.Error != nil {
-		zap.L().Error("delete brand failed", zap.Error(result.Error))
+		zap.L().Error("delete brand failed", zap.Error(result.Error), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "删除品牌失败")
 	}
 	if result.RowsAffected == 0 {
@@ -84,7 +85,7 @@ func (s *GoodsServer) UpdateBrand(ctx context.Context, req *goodsv1.BrandRequest
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "品牌不存在")
 		}
-		zap.L().Error("find brand failed", zap.Error(err))
+		zap.L().Error("find brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌失败")
 	}
 
@@ -96,7 +97,7 @@ func (s *GoodsServer) UpdateBrand(ctx context.Context, req *goodsv1.BrandRequest
 	}
 
 	if err := s.db.Save(&brand).Error; err != nil {
-		zap.L().Error("update brand failed", zap.Error(err))
+		zap.L().Error("update brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌失败")
 	}
 	return &emptypb.Empty{}, nil

@@ -10,6 +10,7 @@ import (
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	orderv1 "github.com/HeRedBo/mxshop/api/proto/order/v1"
 	"github.com/HeRedBo/mxshop/internal/order/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) CartList(c *gin.Context) {
@@ -21,7 +22,7 @@ func (h *Handler) CartList(c *gin.Context) {
 
 	rsp, err := h.orderSrv.CartItemList(c.Request.Context(), &orderv1.UserInfo{Id: int32(claims.ID)})
 	if err != nil {
-		zap.L().Error("get cart list failed", zap.Error(err))
+		zap.L().Error("get cart list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -36,7 +37,7 @@ func (h *Handler) CartList(c *gin.Context) {
 	}
 	goodsRsp, err := h.goodsSrv.BatchGetGoods(c.Request.Context(), &goodsv1.BatchGoodsIdInfo{Id: ids})
 	if err != nil {
-		zap.L().Error("batch get goods failed", zap.Error(err))
+		zap.L().Error("batch get goods failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -83,7 +84,7 @@ func (h *Handler) CartCreate(c *gin.Context) {
 	}
 
 	if _, err := h.goodsSrv.GetGoodsDetail(c.Request.Context(), &goodsv1.GoodInfoRequest{Id: form.GoodsID}); err != nil {
-		zap.L().Error("get goods detail failed", zap.Error(err))
+		zap.L().Error("get goods detail failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -94,7 +95,7 @@ func (h *Handler) CartCreate(c *gin.Context) {
 		Nums:    form.Nums,
 	})
 	if err != nil {
-		zap.L().Error("create cart item failed", zap.Error(err))
+		zap.L().Error("create cart item failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -137,7 +138,7 @@ func (h *Handler) CartUpdate(c *gin.Context) {
 		Nums:    form.Nums,
 		Checked: checked,
 	}); err != nil {
-		zap.L().Error("update cart item failed", zap.Error(err))
+		zap.L().Error("update cart item failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -162,7 +163,7 @@ func (h *Handler) CartDelete(c *gin.Context) {
 		UserId:  int32(claims.ID),
 		GoodsId: int32(id),
 	}); err != nil {
-		zap.L().Error("delete cart item failed", zap.Error(err))
+		zap.L().Error("delete cart item failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

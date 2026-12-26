@@ -9,6 +9,7 @@ import (
 
 	orderv1 "github.com/HeRedBo/mxshop/api/proto/order/v1"
 	"github.com/HeRedBo/mxshop/internal/order/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) OrderList(c *gin.Context) {
@@ -30,7 +31,7 @@ func (h *Handler) OrderList(c *gin.Context) {
 
 	rsp, err := h.orderSrv.OrderList(c.Request.Context(), req)
 	if err != nil {
-		zap.L().Error("get order list failed", zap.Error(err))
+		zap.L().Error("get order list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -79,7 +80,7 @@ func (h *Handler) OrderCreate(c *gin.Context) {
 		Post:    form.Post,
 	})
 	if err != nil {
-		zap.L().Error("create order failed", zap.Error(err))
+		zap.L().Error("create order failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -89,7 +90,7 @@ func (h *Handler) OrderCreate(c *gin.Context) {
 		"order_sn":   rsp.OrderSn,
 		"total":      rsp.Total,
 		"status":     rsp.Status,
-		"alipay_url": h.buildAlipayURL(rsp.OrderSn, rsp.Total),
+		"alipay_url": h.buildAlipayURL(c.Request.Context(), rsp.OrderSn, rsp.Total),
 	})
 }
 
@@ -113,7 +114,7 @@ func (h *Handler) OrderDetail(c *gin.Context) {
 
 	rsp, err := h.orderSrv.OrderDetail(c.Request.Context(), req)
 	if err != nil {
-		zap.L().Error("get order detail failed", zap.Error(err))
+		zap.L().Error("get order detail failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -143,6 +144,6 @@ func (h *Handler) OrderDetail(c *gin.Context) {
 		"order_sn":   info.OrderSn,
 		"add_time":   info.AddTime,
 		"goods":      goodsList,
-		"alipay_url": h.buildAlipayURL(info.OrderSn, info.Total),
+		"alipay_url": h.buildAlipayURL(c.Request.Context(), info.OrderSn, info.Total),
 	})
 }

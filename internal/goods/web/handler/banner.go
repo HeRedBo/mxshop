@@ -10,12 +10,13 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) BannerList(c *gin.Context) {
 	rsp, err := h.goodsSrv.BannerList(c.Request.Context(), &emptypb.Empty{})
 	if err != nil {
-		zap.L().Error("get banner list failed", zap.Error(err))
+		zap.L().Error("get banner list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -46,7 +47,7 @@ func (h *Handler) BannerCreate(c *gin.Context) {
 		Url:   bannerForm.Url,
 	})
 	if err != nil {
-		zap.L().Error("create banner failed", zap.Error(err))
+		zap.L().Error("create banner failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -78,7 +79,7 @@ func (h *Handler) BannerUpdate(c *gin.Context) {
 		Image: bannerForm.Image,
 		Url:   bannerForm.Url,
 	}); err != nil {
-		zap.L().Error("update banner failed", zap.Error(err))
+		zap.L().Error("update banner failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -93,7 +94,7 @@ func (h *Handler) BannerDelete(c *gin.Context) {
 		return
 	}
 	if _, err = h.goodsSrv.DeleteBanner(c.Request.Context(), &goodsv1.BannerRequest{Id: int32(id)}); err != nil {
-		zap.L().Error("delete banner failed", zap.Error(err))
+		zap.L().Error("delete banner failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

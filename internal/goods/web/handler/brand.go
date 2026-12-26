@@ -9,6 +9,7 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) BrandList(c *gin.Context) {
@@ -20,7 +21,7 @@ func (h *Handler) BrandList(c *gin.Context) {
 		PagePerNums: int32(psize),
 	})
 	if err != nil {
-		zap.L().Error("get brand list failed", zap.Error(err))
+		zap.L().Error("get brand list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -52,7 +53,7 @@ func (h *Handler) NewBrand(c *gin.Context) {
 		Logo: brandForm.Logo,
 	})
 	if err != nil {
-		zap.L().Error("create brand failed", zap.Error(err))
+		zap.L().Error("create brand failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -71,7 +72,7 @@ func (h *Handler) DeleteBrand(c *gin.Context) {
 		return
 	}
 	if _, err = h.goodsSrv.DeleteBrand(c.Request.Context(), &goodsv1.BrandRequest{Id: int32(id)}); err != nil {
-		zap.L().Error("delete brand failed", zap.Error(err))
+		zap.L().Error("delete brand failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -97,7 +98,7 @@ func (h *Handler) UpdateBrand(c *gin.Context) {
 		Name: brandForm.Name,
 		Logo: brandForm.Logo,
 	}); err != nil {
-		zap.L().Error("update brand failed", zap.Error(err))
+		zap.L().Error("update brand failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

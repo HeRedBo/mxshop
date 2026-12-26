@@ -8,24 +8,30 @@ import (
 	"github.com/HeRedBo/mxshop/internal/goods/web/handler"
 	goodsmiddleware "github.com/HeRedBo/mxshop/internal/goods/web/middleware"
 	usermiddleware "github.com/HeRedBo/mxshop/internal/user/web/middleware"
+	"github.com/HeRedBo/mxshop/pkg/metrics"
 	pkgmiddleware "github.com/HeRedBo/mxshop/pkg/middleware"
+	"github.com/HeRedBo/mxshop/pkg/ratelimit"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
-func New(h *handler.Handler, jwtKey []byte) *gin.Engine {
+func New(h *handler.Handler, jwtKey []byte, serviceName string) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	r.Use(pkgmiddleware.Cors())
+	r.Use(tracing.GinMiddleware(serviceName))
+	r.Use(metrics.GinMiddleware())
 
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+	r.GET("/metrics", metrics.Handler())
 
 	auth := usermiddleware.JWTAuth(jwtKey)
 	admin := goodsmiddleware.IsAdminAuth()
 
 	goods := r.Group("/g/v1/goods")
 	{
-		goods.GET("", h.GoodsList)
+		goods.GET("", ratelimit.GinMiddleware("goods-list"), h.GoodsList)
 		goods.GET("/search", h.GoodsList)
 		goods.GET("/:id", h.GoodsDetail)
 		goods.GET("/:id/stocks", h.GoodsStocks)

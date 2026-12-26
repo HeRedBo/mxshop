@@ -9,6 +9,7 @@ import (
 
 	useropv1 "github.com/HeRedBo/mxshop/api/proto/userop/v1"
 	"github.com/HeRedBo/mxshop/internal/userop/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) AddressList(c *gin.Context) {
@@ -25,7 +26,7 @@ func (h *Handler) AddressList(c *gin.Context) {
 
 	rsp, err := h.useropSrv.GetAddressList(c.Request.Context(), &useropv1.AddressRequest{UserId: userID})
 	if err != nil {
-		zap.L().Error("get address list failed", zap.Error(err))
+		zap.L().Error("get address list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -73,7 +74,7 @@ func (h *Handler) AddressCreate(c *gin.Context) {
 		SignerMobile: form.SignerMobile,
 	})
 	if err != nil {
-		zap.L().Error("create address failed", zap.Error(err))
+		zap.L().Error("create address failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -110,7 +111,7 @@ func (h *Handler) AddressUpdate(c *gin.Context) {
 		SignerName:   form.SignerName,
 		SignerMobile: form.SignerMobile,
 	}); err != nil {
-		zap.L().Error("update address failed", zap.Error(err))
+		zap.L().Error("update address failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -135,7 +136,7 @@ func (h *Handler) AddressDelete(c *gin.Context) {
 		Id:     int32(id),
 		UserId: int32(claims.ID),
 	}); err != nil {
-		zap.L().Error("delete address failed", zap.Error(err))
+		zap.L().Error("delete address failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

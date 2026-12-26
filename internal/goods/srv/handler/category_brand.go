@@ -12,18 +12,19 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (s *GoodsServer) CategoryBrandList(ctx context.Context, req *goodsv1.CategoryBrandFilterRequest) (*goodsv1.CategoryBrandListResponse, error) {
 	var total int64
 	if err := s.db.Model(&model.GoodsCategoryBrand{}).Count(&total).Error; err != nil {
-		zap.L().Error("count category brands failed", zap.Error(err))
+		zap.L().Error("count category brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌分类列表失败")
 	}
 
 	var categoryBrands []model.GoodsCategoryBrand
 	if err := s.db.Scopes(paginate(int(req.Pages), int(req.PagePerNums))).Order("id ASC").Find(&categoryBrands).Error; err != nil {
-		zap.L().Error("find category brands failed", zap.Error(err))
+		zap.L().Error("find category brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌分类列表失败")
 	}
 
@@ -41,12 +42,12 @@ func (s *GoodsServer) CategoryBrandList(ctx context.Context, req *goodsv1.Catego
 
 	var categories []model.Category
 	if err := s.db.Where("id IN ?", categoryIDs).Find(&categories).Error; err != nil {
-		zap.L().Error("find categories failed", zap.Error(err))
+		zap.L().Error("find categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 	var brands []model.Brands
 	if err := s.db.Where("id IN ?", brandIDs).Find(&brands).Error; err != nil {
-		zap.L().Error("find brands failed", zap.Error(err))
+		zap.L().Error("find brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌失败")
 	}
 	categoryMap := make(map[int32]model.Category, len(categories))
@@ -80,13 +81,13 @@ func (s *GoodsServer) GetCategoryBrandList(ctx context.Context, req *goodsv1.Cat
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "商品分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 
 	var categoryBrands []model.GoodsCategoryBrand
 	if err := s.db.Where("category_id = ?", req.Id).Find(&categoryBrands).Error; err != nil {
-		zap.L().Error("find category brands failed", zap.Error(err))
+		zap.L().Error("find category brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌分类失败")
 	}
 
@@ -101,7 +102,7 @@ func (s *GoodsServer) GetCategoryBrandList(ctx context.Context, req *goodsv1.Cat
 	}
 	var brands []model.Brands
 	if err := s.db.Where("id IN ?", brandIDs).Find(&brands).Error; err != nil {
-		zap.L().Error("find brands failed", zap.Error(err))
+		zap.L().Error("find brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌失败")
 	}
 	brandMap := make(map[int32]model.Brands, len(brands))
@@ -127,7 +128,7 @@ func (s *GoodsServer) CreateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建品牌分类失败")
 	}
 	var brand model.Brands
@@ -135,7 +136,7 @@ func (s *GoodsServer) CreateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "品牌不存在")
 		}
-		zap.L().Error("find brand failed", zap.Error(err))
+		zap.L().Error("find brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建品牌分类失败")
 	}
 
@@ -143,7 +144,7 @@ func (s *GoodsServer) CreateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 	if err := s.db.Model(&model.GoodsCategoryBrand{}).
 		Where("category_id = ? AND brands_id = ?", req.CategoryId, req.BrandId).
 		Count(&count).Error; err != nil {
-		zap.L().Error("check category brand failed", zap.Error(err))
+		zap.L().Error("check category brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建品牌分类失败")
 	}
 	if count > 0 {
@@ -155,7 +156,7 @@ func (s *GoodsServer) CreateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 		BrandsID:   req.BrandId,
 	}
 	if err := s.db.Create(&categoryBrand).Error; err != nil {
-		zap.L().Error("create category brand failed", zap.Error(err))
+		zap.L().Error("create category brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建品牌分类失败")
 	}
 	return &goodsv1.CategoryBrandResponse{
@@ -175,7 +176,7 @@ func (s *GoodsServer) DeleteCategoryBrand(ctx context.Context, req *goodsv1.Cate
 	}
 	result := s.db.Delete(&model.GoodsCategoryBrand{}, req.Id)
 	if result.Error != nil {
-		zap.L().Error("delete category brand failed", zap.Error(result.Error))
+		zap.L().Error("delete category brand failed", zap.Error(result.Error), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "删除品牌分类失败")
 	}
 	if result.RowsAffected == 0 {
@@ -190,7 +191,7 @@ func (s *GoodsServer) UpdateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "品牌分类不存在")
 		}
-		zap.L().Error("find category brand failed", zap.Error(err))
+		zap.L().Error("find category brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌分类失败")
 	}
 
@@ -199,7 +200,7 @@ func (s *GoodsServer) UpdateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌分类失败")
 	}
 	var brand model.Brands
@@ -207,7 +208,7 @@ func (s *GoodsServer) UpdateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "品牌不存在")
 		}
-		zap.L().Error("find brand failed", zap.Error(err))
+		zap.L().Error("find brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌分类失败")
 	}
 
@@ -215,7 +216,7 @@ func (s *GoodsServer) UpdateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 	if err := s.db.Model(&model.GoodsCategoryBrand{}).
 		Where("category_id = ? AND brands_id = ? AND id <> ?", req.CategoryId, req.BrandId, req.Id).
 		Count(&count).Error; err != nil {
-		zap.L().Error("check category brand failed", zap.Error(err))
+		zap.L().Error("check category brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌分类失败")
 	}
 	if count > 0 {
@@ -225,7 +226,7 @@ func (s *GoodsServer) UpdateCategoryBrand(ctx context.Context, req *goodsv1.Cate
 	categoryBrand.CategoryID = category.ID
 	categoryBrand.BrandsID = brand.ID
 	if err := s.db.Save(&categoryBrand).Error; err != nil {
-		zap.L().Error("update category brand failed", zap.Error(err))
+		zap.L().Error("update category brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新品牌分类失败")
 	}
 	return &emptypb.Empty{}, nil

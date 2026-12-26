@@ -13,6 +13,7 @@ import (
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/search"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 type GoodsServer struct {
@@ -75,7 +76,7 @@ func modelToResponse(goods model.Goods, category model.Category, brand model.Bra
 	}
 }
 
-func (s *GoodsServer) goodsToResponses(goods []model.Goods) ([]*goodsv1.GoodsInfoResponse, error) {
+func (s *GoodsServer) goodsToResponses(ctx context.Context, goods []model.Goods) ([]*goodsv1.GoodsInfoResponse, error) {
 	if len(goods) == 0 {
 		return nil, nil
 	}
@@ -89,12 +90,12 @@ func (s *GoodsServer) goodsToResponses(goods []model.Goods) ([]*goodsv1.GoodsInf
 
 	var categories []model.Category
 	if err := s.db.Where("id IN ?", categoryIDs).Find(&categories).Error; err != nil {
-		zap.L().Error("find categories failed", zap.Error(err))
+		zap.L().Error("find categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 	var brands []model.Brands
 	if err := s.db.Where("id IN ?", brandIDs).Find(&brands).Error; err != nil {
-		zap.L().Error("find brands failed", zap.Error(err))
+		zap.L().Error("find brands failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌失败")
 	}
 	categoryMap := make(map[int32]model.Category, len(categories))
@@ -114,13 +115,13 @@ func (s *GoodsServer) goodsToResponses(goods []model.Goods) ([]*goodsv1.GoodsInf
 }
 
 // childCategoryIDs 返回给定父分类的直接子分类 ID 列表。
-func (s *GoodsServer) childCategoryIDs(parentIDs []int32) ([]int32, error) {
+func (s *GoodsServer) childCategoryIDs(ctx context.Context, parentIDs []int32) ([]int32, error) {
 	if len(parentIDs) == 0 {
 		return nil, nil
 	}
 	var ids []int32
 	if err := s.db.Model(&model.Category{}).Where("parent_category_id IN ?", parentIDs).Pluck("id", &ids).Error; err != nil {
-		zap.L().Error("find sub categories failed", zap.Error(err))
+		zap.L().Error("find sub categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 	return ids, nil
@@ -128,26 +129,26 @@ func (s *GoodsServer) childCategoryIDs(parentIDs []int32) ([]int32, error) {
 
 // categoryIDsByLevel 按分类层级展开查询商品所需的分类 ID 列表，与旧逻辑保持一致：
 // level 1 取其孙级（三级）分类 ID，level 2 取其子级（三级）分类 ID，level 3 取自身 ID。
-func (s *GoodsServer) categoryIDsByLevel(category model.Category) ([]int32, error) {
+func (s *GoodsServer) categoryIDsByLevel(ctx context.Context, category model.Category) ([]int32, error) {
 	switch category.Level {
 	case 1:
-		level2IDs, err := s.childCategoryIDs([]int32{category.ID})
+		level2IDs, err := s.childCategoryIDs(ctx, []int32{category.ID})
 		if err != nil {
 			return nil, err
 		}
-		return s.childCategoryIDs(level2IDs)
+		return s.childCategoryIDs(ctx, level2IDs)
 	case 2:
-		return s.childCategoryIDs([]int32{category.ID})
+		return s.childCategoryIDs(ctx, []int32{category.ID})
 	default:
 		return []int32{category.ID}, nil
 	}
 }
 
 // tabCategoryIDs 返回所有导航栏分类（is_tab=true）及其子孙分类的 ID 列表。
-func (s *GoodsServer) tabCategoryIDs() ([]int32, error) {
+func (s *GoodsServer) tabCategoryIDs(ctx context.Context) ([]int32, error) {
 	var categories []model.Category
 	if err := s.db.Where("is_tab = ?", true).Find(&categories).Error; err != nil {
-		zap.L().Error("find tab categories failed", zap.Error(err))
+		zap.L().Error("find tab categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 	if len(categories) == 0 {
@@ -159,7 +160,7 @@ func (s *GoodsServer) tabCategoryIDs() ([]int32, error) {
 	}
 	current := ids
 	for depth := 0; depth < 5 && len(current) > 0; depth++ {
-		children, err := s.childCategoryIDs(current)
+		children, err := s.childCategoryIDs(ctx, current)
 		if err != nil {
 			return nil, err
 		}
@@ -175,7 +176,7 @@ func (s *GoodsServer) tabCategoryIDs() ([]int32, error) {
 func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterRequest) (*goodsv1.GoodsListResponse, error) {
 	var tabCategoryIDs []int32
 	if req.IsTab {
-		ids, err := s.tabCategoryIDs()
+		ids, err := s.tabCategoryIDs(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -192,10 +193,10 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterReq
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil, status.Error(codes.NotFound, "商品分类不存在")
 			}
-			zap.L().Error("find top category failed", zap.Error(err))
+			zap.L().Error("find top category failed", zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Error(codes.Internal, "查询商品列表失败")
 		}
-		ids, err := s.categoryIDsByLevel(category)
+		ids, err := s.categoryIDsByLevel(ctx, category)
 		if err != nil {
 			return nil, err
 		}
@@ -218,7 +219,7 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterReq
 		PagePerNums:    req.PagePerNums,
 	})
 	if err != nil {
-		zap.L().Error("搜索商品失败", zap.Error(err))
+		zap.L().Error("搜索商品失败", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "搜索商品失败")
 	}
 	if total == 0 || len(ids) == 0 {
@@ -227,7 +228,7 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterReq
 
 	var goods []model.Goods
 	if err := s.db.Where("id IN ?", ids).Find(&goods).Error; err != nil {
-		zap.L().Error("find goods failed", zap.Error(err))
+		zap.L().Error("find goods failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询商品列表失败")
 	}
 	goodsMap := make(map[int32]model.Goods, len(goods))
@@ -241,7 +242,7 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *goodsv1.GoodsFilterReq
 		}
 	}
 
-	data, err := s.goodsToResponses(ordered)
+	data, err := s.goodsToResponses(ctx, ordered)
 	if err != nil {
 		return nil, err
 	}
@@ -254,10 +255,10 @@ func (s *GoodsServer) BatchGetGoods(ctx context.Context, req *goodsv1.BatchGoods
 	}
 	var goods []model.Goods
 	if err := s.db.Where("id IN ?", req.Id).Find(&goods).Error; err != nil {
-		zap.L().Error("find goods failed", zap.Error(err))
+		zap.L().Error("find goods failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询商品失败")
 	}
-	data, err := s.goodsToResponses(goods)
+	data, err := s.goodsToResponses(ctx, goods)
 	if err != nil {
 		return nil, err
 	}
@@ -270,18 +271,18 @@ func (s *GoodsServer) GetGoodsDetail(ctx context.Context, req *goodsv1.GoodInfoR
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "商品不存在")
 		}
-		zap.L().Error("find goods failed", zap.Error(err))
+		zap.L().Error("find goods failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询商品失败")
 	}
 
 	var category model.Category
 	if err := s.db.First(&category, goods.CategoryID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 	var brand model.Brands
 	if err := s.db.First(&brand, goods.BrandsID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		zap.L().Error("find brand failed", zap.Error(err))
+		zap.L().Error("find brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询品牌失败")
 	}
 	return modelToResponse(goods, category, brand), nil
@@ -293,7 +294,7 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建商品失败")
 	}
 	var brand model.Brands
@@ -301,7 +302,7 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "品牌不存在")
 		}
-		zap.L().Error("find brand failed", zap.Error(err))
+		zap.L().Error("find brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建商品失败")
 	}
 
@@ -323,11 +324,11 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		OnSale:          req.OnSale,
 	}
 	if err := s.db.Create(&goods).Error; err != nil {
-		zap.L().Error("create goods failed", zap.Error(err))
+		zap.L().Error("create goods failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建商品失败")
 	}
 	if err := s.es.IndexDoc(ctx, search.DocFromModel(goods)); err != nil {
-		zap.L().Error("同步商品到 Elasticsearch 失败", zap.Int32("goods_id", goods.ID), zap.Error(err))
+		zap.L().Error("同步商品到 Elasticsearch 失败", zap.Int32("goods_id", goods.ID), zap.Error(err), tracing.WithTraceID(ctx))
 	}
 	return modelToResponse(goods, category, brand), nil
 }
@@ -338,14 +339,14 @@ func (s *GoodsServer) DeleteGoods(ctx context.Context, req *goodsv1.DeleteGoodsI
 	}
 	result := s.db.Delete(&model.Goods{}, req.Id)
 	if result.Error != nil {
-		zap.L().Error("delete goods failed", zap.Error(result.Error))
+		zap.L().Error("delete goods failed", zap.Error(result.Error), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "删除商品失败")
 	}
 	if result.RowsAffected == 0 {
 		return nil, status.Error(codes.NotFound, "商品不存在")
 	}
 	if err := s.es.DeleteDoc(ctx, req.Id); err != nil {
-		zap.L().Error("从 Elasticsearch 删除商品失败", zap.Int32("goods_id", req.Id), zap.Error(err))
+		zap.L().Error("从 Elasticsearch 删除商品失败", zap.Int32("goods_id", req.Id), zap.Error(err), tracing.WithTraceID(ctx))
 	}
 	return &emptypb.Empty{}, nil
 }
@@ -356,7 +357,7 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "商品不存在")
 		}
-		zap.L().Error("find goods failed", zap.Error(err))
+		zap.L().Error("find goods failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新商品失败")
 	}
 
@@ -365,7 +366,7 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新商品失败")
 	}
 	var brand model.Brands
@@ -373,7 +374,7 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "品牌不存在")
 		}
-		zap.L().Error("find brand failed", zap.Error(err))
+		zap.L().Error("find brand failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新商品失败")
 	}
 
@@ -394,11 +395,11 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *goodsv1.CreateGoodsI
 	goods.OnSale = req.OnSale
 
 	if err := s.db.Save(&goods).Error; err != nil {
-		zap.L().Error("update goods failed", zap.Error(err))
+		zap.L().Error("update goods failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新商品失败")
 	}
 	if err := s.es.IndexDoc(ctx, search.DocFromModel(goods)); err != nil {
-		zap.L().Error("同步商品到 Elasticsearch 失败", zap.Int32("goods_id", goods.ID), zap.Error(err))
+		zap.L().Error("同步商品到 Elasticsearch 失败", zap.Int32("goods_id", goods.ID), zap.Error(err), tracing.WithTraceID(ctx))
 	}
 	return &emptypb.Empty{}, nil
 }

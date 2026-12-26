@@ -10,6 +10,7 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 // firstQuery 按 keys 顺序返回第一个存在且值非空的 query 参数，短名放前面以保证短名优先。
@@ -55,7 +56,7 @@ func (h *Handler) GoodsList(c *gin.Context) {
 
 	rsp, err := h.goodsSrv.GoodsList(c.Request.Context(), req)
 	if err != nil {
-		zap.L().Error("get goods list failed", zap.Error(err))
+		zap.L().Error("get goods list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -108,7 +109,7 @@ func (h *Handler) GoodsCreate(c *gin.Context) {
 		BrandId:         goodsForm.Brand,
 	})
 	if err != nil {
-		zap.L().Error("create goods failed", zap.Error(err))
+		zap.L().Error("create goods failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -125,7 +126,7 @@ func (h *Handler) GoodsDetail(c *gin.Context) {
 
 	r, err := h.goodsSrv.GetGoodsDetail(c.Request.Context(), &goodsv1.GoodInfoRequest{Id: int32(id)})
 	if err != nil {
-		zap.L().Error("get goods detail failed", zap.Error(err))
+		zap.L().Error("get goods detail failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -155,7 +156,7 @@ func (h *Handler) GoodsDelete(c *gin.Context) {
 		return
 	}
 	if _, err = h.goodsSrv.DeleteGoods(c.Request.Context(), &goodsv1.DeleteGoodsInfo{Id: int32(id)}); err != nil {
-		zap.L().Error("delete goods failed", zap.Error(err))
+		zap.L().Error("delete goods failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -189,7 +190,7 @@ func (h *Handler) GoodsUpdateStatus(c *gin.Context) {
 	// srv 的 UpdateGoods 为整体覆盖写，需先取当前商品并合并状态字段后再全量提交。
 	detail, err := h.goodsSrv.GetGoodsDetail(c.Request.Context(), &goodsv1.GoodInfoRequest{Id: int32(id)})
 	if err != nil {
-		zap.L().Error("get goods detail failed", zap.Error(err))
+		zap.L().Error("get goods detail failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -217,7 +218,7 @@ func (h *Handler) GoodsUpdateStatus(c *gin.Context) {
 		IsNew:           *goodsStatusForm.IsNew,
 		OnSale:          *goodsStatusForm.OnSale,
 	}); err != nil {
-		zap.L().Error("update goods status failed", zap.Error(err))
+		zap.L().Error("update goods status failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -255,7 +256,7 @@ func (h *Handler) GoodsUpdate(c *gin.Context) {
 		CategoryId:      goodsForm.CategoryId,
 		BrandId:         goodsForm.Brand,
 	}); err != nil {
-		zap.L().Error("update goods failed", zap.Error(err))
+		zap.L().Error("update goods failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

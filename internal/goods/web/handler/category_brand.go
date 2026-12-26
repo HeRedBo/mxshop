@@ -9,6 +9,7 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) CategoryBrandList(c *gin.Context) {
@@ -20,7 +21,7 @@ func (h *Handler) CategoryBrandList(c *gin.Context) {
 		PagePerNums: int32(psize),
 	})
 	if err != nil {
-		zap.L().Error("get category brand list failed", zap.Error(err))
+		zap.L().Error("get category brand list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -49,7 +50,7 @@ func (h *Handler) GetCategoryBrandList(c *gin.Context) {
 
 	rsp, err := h.goodsSrv.GetCategoryBrandList(c.Request.Context(), &goodsv1.CategoryInfoRequest{Id: int32(id)})
 	if err != nil {
-		zap.L().Error("get category brands failed", zap.Error(err))
+		zap.L().Error("get category brands failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -78,7 +79,7 @@ func (h *Handler) NewCategoryBrand(c *gin.Context) {
 		BrandId:    int32(categoryBrandForm.BrandId),
 	})
 	if err != nil {
-		zap.L().Error("create category brand failed", zap.Error(err))
+		zap.L().Error("create category brand failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -106,7 +107,7 @@ func (h *Handler) UpdateCategoryBrand(c *gin.Context) {
 		CategoryId: int32(categoryBrandForm.CategoryId),
 		BrandId:    int32(categoryBrandForm.BrandId),
 	}); err != nil {
-		zap.L().Error("update category brand failed", zap.Error(err))
+		zap.L().Error("update category brand failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -121,7 +122,7 @@ func (h *Handler) DeleteCategoryBrand(c *gin.Context) {
 		return
 	}
 	if _, err = h.goodsSrv.DeleteCategoryBrand(c.Request.Context(), &goodsv1.CategoryBrandRequest{Id: int32(id)}); err != nil {
-		zap.L().Error("delete category brand failed", zap.Error(err))
+		zap.L().Error("delete category brand failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

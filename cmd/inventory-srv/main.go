@@ -28,6 +28,7 @@ import (
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
 	"github.com/HeRedBo/mxshop/pkg/registry"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func main() {
@@ -37,6 +38,11 @@ func main() {
 	}
 	if err := logger.Init(cfg.Env); err != nil {
 		log.Fatalf("init logger: %v", err)
+	}
+
+	shutdownTracing, err := tracing.Init(cfg.Name, cfg.Tracing)
+	if err != nil {
+		zap.L().Fatal("init tracing failed", zap.Error(err))
 	}
 
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
@@ -69,7 +75,7 @@ func main() {
 		zap.L().Fatal("listen failed", zap.String("addr", listenAddr), zap.Error(err))
 	}
 
-	s := grpc.NewServer()
+	s := grpc.NewServer(tracing.GRPCServerOption())
 	inventoryv1.RegisterInventoryServer(s, handler.NewInventoryServer(db, rs))
 
 	hs := health.NewServer()
@@ -114,6 +120,11 @@ func main() {
 	s.GracefulStop()
 	if err := rdb.Close(); err != nil {
 		zap.L().Error("close redis failed", zap.Error(err))
+	}
+	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer traceCancel()
+	if err := shutdownTracing(traceCtx); err != nil {
+		zap.L().Error("shutdown tracing failed", zap.Error(err))
 	}
 	zap.L().Info("inventory-srv 已退出")
 }

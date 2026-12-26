@@ -12,12 +12,13 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (s *GoodsServer) BannerList(ctx context.Context, req *emptypb.Empty) (*goodsv1.BannerListResponse, error) {
 	var banners []model.Banner
 	if err := s.db.Order("`index` ASC").Find(&banners).Error; err != nil {
-		zap.L().Error("find banners failed", zap.Error(err))
+		zap.L().Error("find banners failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询轮播图列表失败")
 	}
 
@@ -40,7 +41,7 @@ func (s *GoodsServer) CreateBanner(ctx context.Context, req *goodsv1.BannerReque
 		Index: req.Index,
 	}
 	if err := s.db.Create(&banner).Error; err != nil {
-		zap.L().Error("create banner failed", zap.Error(err))
+		zap.L().Error("create banner failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建轮播图失败")
 	}
 	return &goodsv1.BannerResponse{
@@ -57,7 +58,7 @@ func (s *GoodsServer) DeleteBanner(ctx context.Context, req *goodsv1.BannerReque
 	}
 	result := s.db.Delete(&model.Banner{}, req.Id)
 	if result.Error != nil {
-		zap.L().Error("delete banner failed", zap.Error(result.Error))
+		zap.L().Error("delete banner failed", zap.Error(result.Error), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "删除轮播图失败")
 	}
 	if result.RowsAffected == 0 {
@@ -72,7 +73,7 @@ func (s *GoodsServer) UpdateBanner(ctx context.Context, req *goodsv1.BannerReque
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "轮播图不存在")
 		}
-		zap.L().Error("find banner failed", zap.Error(err))
+		zap.L().Error("find banner failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新轮播图失败")
 	}
 
@@ -87,7 +88,7 @@ func (s *GoodsServer) UpdateBanner(ctx context.Context, req *goodsv1.BannerReque
 	}
 
 	if err := s.db.Save(&banner).Error; err != nil {
-		zap.L().Error("update banner failed", zap.Error(err))
+		zap.L().Error("update banner failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新轮播图失败")
 	}
 	return &emptypb.Empty{}, nil

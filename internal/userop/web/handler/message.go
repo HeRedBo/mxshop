@@ -8,6 +8,7 @@ import (
 
 	useropv1 "github.com/HeRedBo/mxshop/api/proto/userop/v1"
 	"github.com/HeRedBo/mxshop/internal/userop/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) MessageList(c *gin.Context) {
@@ -24,7 +25,7 @@ func (h *Handler) MessageList(c *gin.Context) {
 
 	rsp, err := h.useropSrv.MessageList(c.Request.Context(), &useropv1.MessageRequest{UserId: userID})
 	if err != nil {
-		zap.L().Error("get message list failed", zap.Error(err))
+		zap.L().Error("get message list failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -68,7 +69,7 @@ func (h *Handler) MessageCreate(c *gin.Context) {
 		File:        form.File,
 	})
 	if err != nil {
-		zap.L().Error("create message failed", zap.Error(err))
+		zap.L().Error("create message failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

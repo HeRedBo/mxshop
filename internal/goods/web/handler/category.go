@@ -11,12 +11,13 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/web/forms"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func (h *Handler) CategoryList(c *gin.Context) {
 	rsp, err := h.goodsSrv.GetAllCategorysList(c.Request.Context(), &emptypb.Empty{})
 	if err != nil {
-		zap.L().Error("get all categorys failed", zap.Error(err))
+		zap.L().Error("get all categorys failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -24,7 +25,7 @@ func (h *Handler) CategoryList(c *gin.Context) {
 	data := make([]any, 0)
 	if rsp.JsonData != "" {
 		if err := json.Unmarshal([]byte(rsp.JsonData), &data); err != nil {
-			zap.L().Error("unmarshal category jsonData failed", zap.Error(err))
+			zap.L().Error("unmarshal category jsonData failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		}
 	}
 	if data == nil {
@@ -43,7 +44,7 @@ func (h *Handler) CategoryDetail(c *gin.Context) {
 
 	rsp, err := h.goodsSrv.GetSubCategory(c.Request.Context(), &goodsv1.CategoryListRequest{Id: int32(id)})
 	if err != nil {
-		zap.L().Error("get sub category failed", zap.Error(err))
+		zap.L().Error("get sub category failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -87,7 +88,7 @@ func (h *Handler) CategoryCreate(c *gin.Context) {
 		ParentCategory: categoryForm.ParentCategory,
 	})
 	if err != nil {
-		zap.L().Error("create category failed", zap.Error(err))
+		zap.L().Error("create category failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -109,7 +110,7 @@ func (h *Handler) CategoryDelete(c *gin.Context) {
 	}
 
 	if _, err = h.goodsSrv.DeleteCategory(c.Request.Context(), &goodsv1.DeleteCategoryRequest{Id: int32(id)}); err != nil {
-		zap.L().Error("delete category failed", zap.Error(err))
+		zap.L().Error("delete category failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}
@@ -138,7 +139,7 @@ func (h *Handler) CategoryUpdate(c *gin.Context) {
 		req.IsTab = *categoryForm.IsTab
 	}
 	if _, err = h.goodsSrv.UpdateCategory(c.Request.Context(), req); err != nil {
-		zap.L().Error("update category failed", zap.Error(err))
+		zap.L().Error("update category failed", zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		handleGrpcErrorToHttp(c, err)
 		return
 	}

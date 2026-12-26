@@ -20,6 +20,7 @@ import (
 	inventoryv1 "github.com/HeRedBo/mxshop/api/proto/inventory/v1"
 	orderv1 "github.com/HeRedBo/mxshop/api/proto/order/v1"
 	"github.com/HeRedBo/mxshop/internal/order/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 type OrderServer struct {
@@ -64,12 +65,12 @@ func (s *OrderServer) CartItemList(ctx context.Context, req *orderv1.UserInfo) (
 
 	cartMap, err := s.rdb.HGetAll(ctx, cartKey(userID)).Result()
 	if err != nil {
-		zap.L().Error("get cart failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("get cart failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取购物车失败")
 	}
 	checkedMembers, err := s.rdb.SMembers(ctx, cartCheckedKey(userID)).Result()
 	if err != nil {
-		zap.L().Error("get cart checked set failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("get cart checked set failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取购物车失败")
 	}
 	checkedSet := make(map[int32]struct{}, len(checkedMembers))
@@ -85,12 +86,12 @@ func (s *OrderServer) CartItemList(ctx context.Context, req *orderv1.UserInfo) (
 	for field, value := range cartMap {
 		goodsID, err := strconv.ParseInt(field, 10, 32)
 		if err != nil {
-			zap.L().Error("invalid cart goods id", zap.Int32("user_id", userID), zap.String("field", field), zap.Error(err))
+			zap.L().Error("invalid cart goods id", zap.Int32("user_id", userID), zap.String("field", field), zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Errorf(codes.Internal, "获取购物车失败")
 		}
 		nums, err := strconv.ParseInt(value, 10, 32)
 		if err != nil {
-			zap.L().Error("invalid cart nums", zap.Int32("user_id", userID), zap.String("field", field), zap.Error(err))
+			zap.L().Error("invalid cart nums", zap.Int32("user_id", userID), zap.String("field", field), zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Errorf(codes.Internal, "获取购物车失败")
 		}
 		_, checked := checkedSet[int32(goodsID)]
@@ -125,12 +126,12 @@ func (s *OrderServer) CreateCartItem(ctx context.Context, req *orderv1.CartItemR
 	field := strconv.Itoa(int(goodsID))
 	newNums, err := s.rdb.HIncrBy(ctx, cartKey(userID), field, int64(nums)).Result()
 	if err != nil {
-		zap.L().Error("add cart failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+		zap.L().Error("add cart failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "添加购物车失败")
 	}
 	checked, err := s.rdb.SIsMember(ctx, cartCheckedKey(userID), field).Result()
 	if err != nil {
-		zap.L().Error("query cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+		zap.L().Error("query cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "添加购物车失败")
 	}
 
@@ -154,7 +155,7 @@ func (s *OrderServer) UpdateCartItem(ctx context.Context, req *orderv1.CartItemR
 	field := strconv.Itoa(int(goodsID))
 	exists, err := s.rdb.HExists(ctx, cartKey(userID), field).Result()
 	if err != nil {
-		zap.L().Error("check cart exists failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+		zap.L().Error("check cart exists failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "更新购物车失败")
 	}
 	if !exists {
@@ -163,19 +164,19 @@ func (s *OrderServer) UpdateCartItem(ctx context.Context, req *orderv1.CartItemR
 
 	if req.GetChecked() {
 		if err := s.rdb.SAdd(ctx, cartCheckedKey(userID), field).Err(); err != nil {
-			zap.L().Error("add cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+			zap.L().Error("add cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Errorf(codes.Internal, "更新购物车失败")
 		}
 	} else {
 		if err := s.rdb.SRem(ctx, cartCheckedKey(userID), field).Err(); err != nil {
-			zap.L().Error("remove cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+			zap.L().Error("remove cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Errorf(codes.Internal, "更新购物车失败")
 		}
 	}
 
 	if req.GetNums() > 0 {
 		if err := s.rdb.HSet(ctx, cartKey(userID), field, req.GetNums()).Err(); err != nil {
-			zap.L().Error("update cart nums failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+			zap.L().Error("update cart nums failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Errorf(codes.Internal, "更新购物车失败")
 		}
 	}
@@ -194,14 +195,14 @@ func (s *OrderServer) DeleteCartItem(ctx context.Context, req *orderv1.CartItemR
 	field := strconv.Itoa(int(goodsID))
 	removed, err := s.rdb.HDel(ctx, cartKey(userID), field).Result()
 	if err != nil {
-		zap.L().Error("delete cart failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+		zap.L().Error("delete cart failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "删除购物车记录失败")
 	}
 	if removed == 0 {
 		return nil, status.Errorf(codes.NotFound, "购物车记录不存在")
 	}
 	if err := s.rdb.SRem(ctx, cartCheckedKey(userID), field).Err(); err != nil {
-		zap.L().Error("remove cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err))
+		zap.L().Error("remove cart checked failed", zap.Int32("user_id", userID), zap.Int32("goods_id", goodsID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "删除购物车记录失败")
 	}
 
@@ -234,7 +235,7 @@ func (s *OrderServer) CreateOrder(ctx context.Context, req *orderv1.OrderRequest
 	}
 	goodsResp, err := s.goodsClient.BatchGetGoods(ctx, &goodsv1.BatchGoodsIdInfo{Id: goodsIDs})
 	if err != nil {
-		zap.L().Error("batch get goods failed", zap.String("order_sn", orderSn), zap.Error(err))
+		zap.L().Error("batch get goods failed", zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "批量查询商品信息失败")
 	}
 	if len(goodsResp.GetData()) < len(goodsIDs) {
@@ -268,7 +269,7 @@ func (s *OrderServer) CreateOrder(ctx context.Context, req *orderv1.OrderRequest
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}
-		zap.L().Error("deduct inventory failed", zap.String("order_sn", orderSn), zap.Error(err))
+		zap.L().Error("deduct inventory failed", zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "扣减库存失败")
 	}
 
@@ -284,14 +285,14 @@ func (s *OrderServer) CreateOrder(ctx context.Context, req *orderv1.OrderRequest
 	}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&orderInfo).Error; err != nil {
-			zap.L().Error("create order failed", zap.String("order_sn", orderSn), zap.Error(err))
+			zap.L().Error("create order failed", zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 			return status.Errorf(codes.Internal, "创建订单失败")
 		}
 		for _, og := range orderGoods {
 			og.OrderID = orderInfo.ID
 		}
 		if err := tx.CreateInBatches(orderGoods, 100).Error; err != nil {
-			zap.L().Error("create order goods failed", zap.String("order_sn", orderSn), zap.Error(err))
+			zap.L().Error("create order goods failed", zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 			return status.Errorf(codes.Internal, "创建订单失败")
 		}
 		return nil
@@ -311,7 +312,7 @@ func (s *OrderServer) CreateOrder(ctx context.Context, req *orderv1.OrderRequest
 	pipe.HDel(ctx, cartKey(userID), fields...)
 	pipe.SRem(ctx, cartCheckedKey(userID), members...)
 	if _, err := pipe.Exec(ctx); err != nil {
-		zap.L().Error("clean cart failed", zap.Int32("user_id", userID), zap.String("order_sn", orderSn), zap.Error(err))
+		zap.L().Error("clean cart failed", zap.Int32("user_id", userID), zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 	}
 
 	zap.L().Info("创建订单成功",
@@ -319,6 +320,7 @@ func (s *OrderServer) CreateOrder(ctx context.Context, req *orderv1.OrderRequest
 		zap.Int32("user_id", userID),
 		zap.Int64("total", total),
 		zap.Int("goods_count", len(orderGoods)),
+		tracing.WithTraceID(ctx),
 	)
 
 	return &orderv1.OrderInfoResponse{
@@ -357,14 +359,14 @@ func (s *OrderServer) OrderList(ctx context.Context, req *orderv1.OrderFilterReq
 
 	var total int64
 	if err := base.Count(&total).Error; err != nil {
-		zap.L().Error("count orders failed", zap.Error(err))
+		zap.L().Error("count orders failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取订单列表失败")
 	}
 
 	var orders []model.OrderInfo
 	offset := int64(pages-1) * int64(pagePerNums)
 	if err := base.Order("id DESC").Offset(int(offset)).Limit(int(pagePerNums)).Find(&orders).Error; err != nil {
-		zap.L().Error("find orders failed", zap.Error(err))
+		zap.L().Error("find orders failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取订单列表失败")
 	}
 
@@ -390,13 +392,13 @@ func (s *OrderServer) OrderDetail(ctx context.Context, req *orderv1.OrderRequest
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Errorf(codes.NotFound, "订单不存在")
 		}
-		zap.L().Error("query order failed", zap.Int32("id", req.GetId()), zap.Error(err))
+		zap.L().Error("query order failed", zap.Int32("id", req.GetId()), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取订单详情失败")
 	}
 
 	var orderGoods []model.OrderGoods
 	if err := s.db.WithContext(ctx).Where("order_id = ?", order.ID).Find(&orderGoods).Error; err != nil {
-		zap.L().Error("query order goods failed", zap.Int32("order_id", order.ID), zap.Error(err))
+		zap.L().Error("query order goods failed", zap.Int32("order_id", order.ID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取订单详情失败")
 	}
 
@@ -431,7 +433,7 @@ func (s *OrderServer) UpdateOrderStatus(ctx context.Context, req *orderv1.OrderS
 
 	var cnt int64
 	if err := s.db.WithContext(ctx).Model(&model.OrderInfo{}).Where("order_sn = ?", orderSn).Count(&cnt).Error; err != nil {
-		zap.L().Error("count order failed", zap.String("order_sn", orderSn), zap.Error(err))
+		zap.L().Error("count order failed", zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "更新订单状态失败")
 	}
 	if cnt == 0 {
@@ -441,11 +443,11 @@ func (s *OrderServer) UpdateOrderStatus(ctx context.Context, req *orderv1.OrderS
 	if err := s.db.WithContext(ctx).Model(&model.OrderInfo{}).
 		Where("order_sn = ?", orderSn).
 		Update("status", req.GetStatus()).Error; err != nil {
-		zap.L().Error("update order status failed", zap.String("order_sn", orderSn), zap.Error(err))
+		zap.L().Error("update order status failed", zap.String("order_sn", orderSn), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "更新订单状态失败")
 	}
 
-	zap.L().Info("订单状态更新成功", zap.String("order_sn", orderSn), zap.String("status", req.GetStatus()))
+	zap.L().Info("订单状态更新成功", zap.String("order_sn", orderSn), zap.String("status", req.GetStatus()), tracing.WithTraceID(ctx))
 	return &emptypb.Empty{}, nil
 }
 
@@ -453,12 +455,12 @@ func (s *OrderServer) UpdateOrderStatus(ctx context.Context, req *orderv1.OrderS
 func (s *OrderServer) selectedCartItems(ctx context.Context, userID int32) ([]cartItem, error) {
 	cartMap, err := s.rdb.HGetAll(ctx, cartKey(userID)).Result()
 	if err != nil {
-		zap.L().Error("get cart failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("get cart failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取购物车失败")
 	}
 	checkedMembers, err := s.rdb.SMembers(ctx, cartCheckedKey(userID)).Result()
 	if err != nil {
-		zap.L().Error("get cart checked set failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("get cart checked set failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Errorf(codes.Internal, "获取购物车失败")
 	}
 
@@ -490,12 +492,12 @@ func (s *OrderServer) generateOrderSn(ctx context.Context, userID int32) (string
 	seqKey := "order:seq:" + now.Format("20060102")
 	seq, err := s.rdb.Incr(ctx, seqKey).Result()
 	if err != nil {
-		zap.L().Error("incr order seq failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("incr order seq failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return "", status.Errorf(codes.Internal, "生成订单号失败")
 	}
 	if seq == 1 {
 		if err := s.rdb.Expire(ctx, seqKey, 48*time.Hour).Err(); err != nil {
-			zap.L().Error("expire order seq failed", zap.String("key", seqKey), zap.Error(err))
+			zap.L().Error("expire order seq failed", zap.String("key", seqKey), zap.Error(err), tracing.WithTraceID(ctx))
 		}
 	}
 	return now.Format("20060102150405") + strconv.Itoa(int(userID)) + fmt.Sprintf("%06d", seq), nil

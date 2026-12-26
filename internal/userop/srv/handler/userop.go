@@ -13,6 +13,7 @@ import (
 
 	useropv1 "github.com/HeRedBo/mxshop/api/proto/userop/v1"
 	"github.com/HeRedBo/mxshop/internal/userop/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 type UserOpServer struct {
@@ -38,7 +39,8 @@ func (s *UserOpServer) GetFavList(ctx context.Context, req *useropv1.UserFavRequ
 		zap.L().Error("query user fav list failed",
 			zap.Int32("user_id", req.GetUserId()),
 			zap.Int32("goods_id", req.GetGoodsId()),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 
@@ -67,7 +69,8 @@ func (s *UserOpServer) AddUserFav(ctx context.Context, req *useropv1.UserFavRequ
 		zap.L().Error("count user fav failed",
 			zap.Int32("user_id", userID),
 			zap.Int32("goods_id", goodsID),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	if count > 0 {
@@ -88,7 +91,8 @@ func (s *UserOpServer) AddUserFav(ctx context.Context, req *useropv1.UserFavRequ
 		zap.L().Error("create user fav failed",
 			zap.Int32("user_id", userID),
 			zap.Int32("goods_id", goodsID),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	return &emptypb.Empty{}, nil
@@ -109,7 +113,8 @@ func (s *UserOpServer) DeleteUserFav(ctx context.Context, req *useropv1.UserFavR
 		zap.L().Error("delete user fav failed",
 			zap.Int32("user_id", userID),
 			zap.Int32("goods_id", goodsID),
-			zap.Error(result.Error))
+			zap.Error(result.Error),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	if result.RowsAffected == 0 {
@@ -136,7 +141,8 @@ func (s *UserOpServer) GetUserFavDetail(ctx context.Context, req *useropv1.UserF
 		zap.L().Error("query user fav detail failed",
 			zap.Int32("user_id", userID),
 			zap.Int32("goods_id", goodsID),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	return &emptypb.Empty{}, nil
@@ -153,7 +159,8 @@ func (s *UserOpServer) GetAddressList(ctx context.Context, req *useropv1.Address
 	if err := q.Order("id ASC").Find(&addresses).Error; err != nil {
 		zap.L().Error("query address list failed",
 			zap.Int32("user_id", req.GetUserId()),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 
@@ -192,7 +199,7 @@ func (s *UserOpServer) CreateAddress(ctx context.Context, req *useropv1.AddressR
 		SignerMobile: req.GetSignerMobile(),
 	}
 	if err := s.db.WithContext(ctx).Create(&addr).Error; err != nil {
-		zap.L().Error("create address failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("create address failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	return &useropv1.AddressResponse{Id: addr.ID}, nil
@@ -216,7 +223,8 @@ func (s *UserOpServer) UpdateAddress(ctx context.Context, req *useropv1.AddressR
 		zap.L().Error("query address failed",
 			zap.Int32("id", id),
 			zap.Int32("user_id", userID),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 
@@ -243,7 +251,8 @@ func (s *UserOpServer) UpdateAddress(ctx context.Context, req *useropv1.AddressR
 		zap.L().Error("update address failed",
 			zap.Int32("id", id),
 			zap.Int32("user_id", userID),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	return &emptypb.Empty{}, nil
@@ -264,7 +273,8 @@ func (s *UserOpServer) DeleteAddress(ctx context.Context, req *useropv1.AddressR
 		zap.L().Error("delete address failed",
 			zap.Int32("id", id),
 			zap.Int32("user_id", userID),
-			zap.Error(result.Error))
+			zap.Error(result.Error),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	if result.RowsAffected == 0 {
@@ -284,7 +294,8 @@ func (s *UserOpServer) MessageList(ctx context.Context, req *useropv1.MessageReq
 	if err := q.Order("id ASC").Find(&messages).Error; err != nil {
 		zap.L().Error("query message list failed",
 			zap.Int32("user_id", req.GetUserId()),
-			zap.Error(err))
+			zap.Error(err),
+			tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 
@@ -319,7 +330,7 @@ func (s *UserOpServer) CreateMessage(ctx context.Context, req *useropv1.MessageR
 		File:        req.GetFile(),
 	}
 	if err := s.db.WithContext(ctx).Create(&msg).Error; err != nil {
-		zap.L().Error("create message failed", zap.Int32("user_id", userID), zap.Error(err))
+		zap.L().Error("create message failed", zap.Int32("user_id", userID), zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "内部错误")
 	}
 	return &useropv1.MessageResponse{Id: msg.ID}, nil

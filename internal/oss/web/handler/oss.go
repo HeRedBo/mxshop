@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/HeRedBo/mxshop/internal/oss/web/provider"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 // Handler 处理 OSS 直传签名与回调验签。
@@ -45,13 +46,13 @@ func (h *Handler) Token(c *gin.Context) {
 	}
 	cred, ok := h.creds[name]
 	if !ok {
-		zap.L().Error("oss provider credentials not configured", zap.String("provider", name))
+		zap.L().Error("oss provider credentials not configured", zap.String("provider", name), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"msg": "生成上传签名失败"})
 		return
 	}
 	token, err := signer.PolicyToken(cred)
 	if err != nil {
-		zap.L().Error("generate policy token failed", zap.String("provider", name), zap.Error(err))
+		zap.L().Error("generate policy token failed", zap.String("provider", name), zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"msg": "生成上传签名失败"})
 		return
 	}
@@ -69,7 +70,7 @@ func (h *Handler) Callback(c *gin.Context) {
 
 	body, err := io.ReadAll(c.Request.Body)
 	if err != nil {
-		zap.L().Warn("read oss callback body failed", zap.String("provider", name), zap.Error(err))
+		zap.L().Warn("read oss callback body failed", zap.String("provider", name), zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusBadRequest, gin.H{"msg": "读取回调请求失败"})
 		return
 	}
@@ -81,27 +82,27 @@ func (h *Handler) Callback(c *gin.Context) {
 		RawQuery: c.Request.URL.RawQuery,
 	}
 	if err := signer.VerifyCallback(req); err != nil {
-		zap.L().Warn("verify oss callback failed", zap.String("provider", name), zap.Error(err))
+		zap.L().Warn("verify oss callback failed", zap.String("provider", name), zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusBadRequest, gin.H{"msg": "回调验签失败"})
 		return
 	}
 
 	values, err := url.ParseQuery(string(body))
 	if err != nil {
-		zap.L().Warn("parse oss callback body failed", zap.String("provider", name), zap.Error(err))
+		zap.L().Warn("parse oss callback body failed", zap.String("provider", name), zap.Error(err), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusBadRequest, gin.H{"msg": "解析回调参数失败"})
 		return
 	}
 	filename := values.Get("filename")
 	if filename == "" {
-		zap.L().Warn("oss callback missing filename", zap.String("provider", name))
+		zap.L().Warn("oss callback missing filename", zap.String("provider", name), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusBadRequest, gin.H{"msg": "缺少 filename 参数"})
 		return
 	}
 
 	cred, ok := h.creds[name]
 	if !ok {
-		zap.L().Error("oss provider credentials not configured", zap.String("provider", name))
+		zap.L().Error("oss provider credentials not configured", zap.String("provider", name), tracing.WithTraceID(c.Request.Context()))
 		c.JSON(http.StatusInternalServerError, gin.H{"msg": "回调处理失败"})
 		return
 	}
@@ -114,6 +115,7 @@ func (h *Handler) Callback(c *gin.Context) {
 		zap.String("mimeType", values.Get("mimeType")),
 		zap.String("height", values.Get("height")),
 		zap.String("width", values.Get("width")),
+		tracing.WithTraceID(c.Request.Context()),
 	)
 	c.JSON(http.StatusOK, gin.H{"url": fileURL})
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
 	"github.com/HeRedBo/mxshop/pkg/registry"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 func main() {
@@ -34,6 +35,11 @@ func main() {
 	}
 	defer zap.L().Sync()
 
+	shutdownTracing, err := tracing.Init(cfg.Name, cfg.Tracing)
+	if err != nil {
+		zap.L().Fatal("init tracing failed", zap.Error(err))
+	}
+
 	if err := uservalidator.Init(); err != nil {
 		zap.L().Fatal("init validator failed", zap.Error(err))
 	}
@@ -42,7 +48,7 @@ func main() {
 	if err != nil {
 		zap.L().Fatal("discover userop-srv failed", zap.Error(err))
 	}
-	useropConn, err := grpc.NewClient(useropAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	useropConn, err := grpc.NewClient(useropAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), tracing.GRPCClientOption())
 	if err != nil {
 		zap.L().Fatal("connect userop-srv failed", zap.Error(err))
 	}
@@ -52,14 +58,14 @@ func main() {
 	if err != nil {
 		zap.L().Fatal("discover goods-srv failed", zap.Error(err))
 	}
-	goodsConn, err := grpc.NewClient(goodsAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	goodsConn, err := grpc.NewClient(goodsAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), tracing.GRPCClientOption())
 	if err != nil {
 		zap.L().Fatal("connect goods-srv failed", zap.Error(err))
 	}
 	goodsClient := goodsv1.NewGoodsClient(goodsConn)
 
 	h := handler.New(useropClient, goodsClient)
-	r := router.New(h, []byte(cfg.JWT.Key))
+	r := router.New(h, []byte(cfg.JWT.Key), cfg.Name)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
@@ -100,6 +106,11 @@ func main() {
 	}
 	if err := goodsConn.Close(); err != nil {
 		zap.L().Error("close goods-srv conn failed", zap.Error(err))
+	}
+	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer traceCancel()
+	if err := shutdownTracing(traceCtx); err != nil {
+		zap.L().Error("shutdown tracing failed", zap.Error(err))
 	}
 	zap.L().Info("userop-web 已退出")
 }

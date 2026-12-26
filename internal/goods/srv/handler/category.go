@@ -13,6 +13,7 @@ import (
 
 	goodsv1 "github.com/HeRedBo/mxshop/api/proto/goods/v1"
 	"github.com/HeRedBo/mxshop/internal/goods/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/tracing"
 )
 
 // categoryNode 用于 GetAllCategorysList 的 jsonData 树形输出，字段与旧版 json.Marshal 结果保持一致。
@@ -62,7 +63,7 @@ func modelToCategoryResponse(c model.Category) *goodsv1.CategoryInfoResponse {
 func (s *GoodsServer) GetAllCategorysList(ctx context.Context, req *emptypb.Empty) (*goodsv1.CategoryListResponse, error) {
 	var all []model.Category
 	if err := s.db.Order("id ASC").Find(&all).Error; err != nil {
-		zap.L().Error("find categories failed", zap.Error(err))
+		zap.L().Error("find categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类列表失败")
 	}
 
@@ -89,7 +90,7 @@ func (s *GoodsServer) GetAllCategorysList(ctx context.Context, req *emptypb.Empt
 
 	b, err := json.Marshal(&roots)
 	if err != nil {
-		zap.L().Error("marshal categories failed", zap.Error(err))
+		zap.L().Error("marshal categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类列表失败")
 	}
 	return &goodsv1.CategoryListResponse{JsonData: string(b)}, nil
@@ -101,7 +102,7 @@ func (s *GoodsServer) GetSubCategory(ctx context.Context, req *goodsv1.CategoryL
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "商品分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询分类失败")
 	}
 
@@ -111,7 +112,7 @@ func (s *GoodsServer) GetSubCategory(ctx context.Context, req *goodsv1.CategoryL
 
 	var subCategories []model.Category
 	if err := s.db.Where("parent_category_id = ?", req.Id).Order("id ASC").Find(&subCategories).Error; err != nil {
-		zap.L().Error("find sub categories failed", zap.Error(err))
+		zap.L().Error("find sub categories failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "查询子分类失败")
 	}
 	for _, sub := range subCategories {
@@ -133,14 +134,14 @@ func (s *GoodsServer) CreateCategory(ctx context.Context, req *goodsv1.CategoryI
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil, status.Error(codes.NotFound, "父分类不存在")
 			}
-			zap.L().Error("find parent category failed", zap.Error(err))
+			zap.L().Error("find parent category failed", zap.Error(err), tracing.WithTraceID(ctx))
 			return nil, status.Error(codes.Internal, "创建分类失败")
 		}
 		category.ParentCategoryID = parent.ID
 	}
 
 	if err := s.db.Create(&category).Error; err != nil {
-		zap.L().Error("create category failed", zap.Error(err))
+		zap.L().Error("create category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "创建分类失败")
 	}
 	return modelToCategoryResponse(category), nil
@@ -152,7 +153,7 @@ func (s *GoodsServer) DeleteCategory(ctx context.Context, req *goodsv1.DeleteCat
 	}
 	result := s.db.Delete(&model.Category{}, req.Id)
 	if result.Error != nil {
-		zap.L().Error("delete category failed", zap.Error(result.Error))
+		zap.L().Error("delete category failed", zap.Error(result.Error), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "删除分类失败")
 	}
 	if result.RowsAffected == 0 {
@@ -167,7 +168,7 @@ func (s *GoodsServer) UpdateCategory(ctx context.Context, req *goodsv1.CategoryI
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Error(codes.NotFound, "商品分类不存在")
 		}
-		zap.L().Error("find category failed", zap.Error(err))
+		zap.L().Error("find category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新分类失败")
 	}
 
@@ -185,7 +186,7 @@ func (s *GoodsServer) UpdateCategory(ctx context.Context, req *goodsv1.CategoryI
 	}
 
 	if err := s.db.Save(&category).Error; err != nil {
-		zap.L().Error("update category failed", zap.Error(err))
+		zap.L().Error("update category failed", zap.Error(err), tracing.WithTraceID(ctx))
 		return nil, status.Error(codes.Internal, "更新分类失败")
 	}
 	return &emptypb.Empty{}, nil
