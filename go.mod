@@ -12,6 +12,7 @@ require (
 	github.com/go-redsync/redsync/v4 v4.18.2
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
+	github.com/google/wire v0.7.0
 	github.com/hashicorp/consul/api v1.35.1
 	github.com/mojocn/base64Captcha v1.3.8
 	github.com/nacos-group/nacos-sdk-go/v2 v2.3.6
