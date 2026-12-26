@@ -1,4 +1,4 @@
-package forms
+package controller
 
 type RegisterForm struct {
 	Mobile   string `form:"mobile" json:"mobile" binding:"required,mobile"`
