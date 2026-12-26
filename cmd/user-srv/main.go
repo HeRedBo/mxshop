@@ -2,26 +2,20 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net"
-	"os/signal"
-	"syscall"
-	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/health"
-	"google.golang.org/grpc/health/grpc_health_v1"
-	"google.golang.org/grpc/reflection"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
 	userv1 "github.com/HeRedBo/mxshop/api/proto/user/v1"
 	"github.com/HeRedBo/mxshop/internal/user/srv/handler"
 	"github.com/HeRedBo/mxshop/internal/user/srv/model"
+	"github.com/HeRedBo/mxshop/pkg/app"
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
 	"github.com/HeRedBo/mxshop/pkg/registry"
@@ -61,12 +55,6 @@ func main() {
 	s := grpc.NewServer(tracing.GRPCServerOption())
 	userv1.RegisterUserServer(s, handler.NewUserServer(db))
 
-	hs := health.NewServer()
-	grpc_health_v1.RegisterHealthServer(s, hs)
-	hs.SetServingStatus("", grpc_health_v1.HealthCheckResponse_SERVING)
-
-	reflection.Register(s)
-
 	serviceID := uuid.NewString()
 	client, err := registry.Register(cfg.Consul.Address, registry.Service{
 		Name:    cfg.Name,
@@ -79,31 +67,21 @@ func main() {
 		zap.L().Fatal("register consul failed", zap.Error(err))
 	}
 
-	zap.L().Info("user-srv started",
-		zap.String("listen", listenAddr),
-		zap.String("registry", fmt.Sprintf("%s:%d", cfg.Server.AdvertiseAddr, cfg.Server.Port)),
+	a := app.New(cfg.Name,
+		app.WithEnv(cfg.Env),
+		app.WithServer(app.NewGRPCServer("grpc", s, lis)),
+		app.WithPreStop(func(ctx context.Context) error { return registry.Deregister(client, serviceID) }),
+		app.WithPostStop(func(ctx context.Context) error {
+			sqlDB, err := db.DB()
+			if err != nil {
+				return err
+			}
+			return sqlDB.Close()
+		}),
+		app.WithPostStop(shutdownTracing),
+		app.WithLogFields(zap.String("registry", fmt.Sprintf("%s:%d", cfg.Server.AdvertiseAddr, cfg.Server.Port))),
 	)
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	go func() {
-		if err := s.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			zap.L().Error("grpc serve failed", zap.Error(err))
-		}
-	}()
-
-	<-ctx.Done()
-	zap.L().Info("收到退出信号")
-	if err := registry.Deregister(client, serviceID); err != nil {
-		zap.L().Error("deregister consul failed", zap.Error(err))
+	if err := a.Run(); err != nil {
+		zap.L().Fatal("run user-srv failed", zap.Error(err))
 	}
-	hs.SetServingStatus("", grpc_health_v1.HealthCheckResponse_NOT_SERVING)
-	s.GracefulStop()
-	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer traceCancel()
-	if err := shutdownTracing(traceCtx); err != nil {
-		zap.L().Error("shutdown tracing failed", zap.Error(err))
-	}
-	zap.L().Info("user-srv 已退出")
 }

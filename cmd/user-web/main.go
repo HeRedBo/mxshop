@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
-	"os/signal"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -21,6 +18,7 @@ import (
 	"github.com/HeRedBo/mxshop/internal/user/web/handler"
 	"github.com/HeRedBo/mxshop/internal/user/web/router"
 	"github.com/HeRedBo/mxshop/internal/user/web/validator"
+	"github.com/HeRedBo/mxshop/pkg/app"
 	"github.com/HeRedBo/mxshop/pkg/config"
 	"github.com/HeRedBo/mxshop/pkg/logger"
 	"github.com/HeRedBo/mxshop/pkg/registry"
@@ -76,36 +74,15 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	errCh := make(chan error, 1)
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-	}()
-
-	zap.L().Info("user-web started", zap.String("listen", srv.Addr), zap.String("user_srv", addr))
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	select {
-	case err := <-errCh:
-		zap.L().Fatal("http server failed", zap.Error(err))
-	case <-ctx.Done():
+	a := app.New(cfg.Name,
+		app.WithEnv(cfg.Env),
+		app.WithServer(app.NewHTTPServer("http", srv, cfg.Env)),
+		app.WithPostStop(func(ctx context.Context) error { return conn.Close() }),
+		app.WithPostStop(func(ctx context.Context) error { return rdb.Close() }),
+		app.WithPostStop(shutdownTracing),
+		app.WithLogFields(zap.String("user_srv", addr)),
+	)
+	if err := a.Run(); err != nil {
+		zap.L().Fatal("run user-web failed", zap.Error(err))
 	}
-
-	zap.L().Info("收到退出信号")
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer shutdownCancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		zap.L().Error("shutdown server failed", zap.Error(err))
-	}
-	_ = conn.Close()
-	_ = rdb.Close()
-	traceCtx, traceCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer traceCancel()
-	if err := shutdownTracing(traceCtx); err != nil {
-		zap.L().Error("shutdown tracing failed", zap.Error(err))
-	}
-	zap.L().Info("user-web 已退出")
 }

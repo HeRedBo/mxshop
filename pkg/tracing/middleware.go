@@ -2,6 +2,7 @@ package tracing
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
@@ -9,10 +10,10 @@ import (
 	"google.golang.org/grpc"
 )
 
-// GinMiddleware 返回 gin 的 otel 追踪中间件，跳过 /healthz 与 /metrics。
+// GinMiddleware 返回 gin 的 otel 追踪中间件，跳过 /healthz、/metrics 与 /debug/pprof。
 func GinMiddleware(serviceName string) gin.HandlerFunc {
 	return otelgin.Middleware(serviceName, otelgin.WithFilter(func(r *http.Request) bool {
-		return r.URL.Path != "/healthz" && r.URL.Path != "/metrics"
+		return r.URL.Path != "/healthz" && r.URL.Path != "/metrics" && !strings.HasPrefix(r.URL.Path, "/debug/pprof")
 	}))
 }
 
